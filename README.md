@@ -21,7 +21,16 @@ conversion, no separate pack download.
   geometry (page size, sector count) of the one you load
 - Optional whole-chip erase, verify after programming, software / hardware reset, and
   reset-and-run
+- Optional completion tone, rising for success and falling for failure, so a board on a
+  jig is heard before the log is read
 - Halt / Run / Reset buttons drive the target at any time
+- **Program on connect**: with the box ticked, every target board that is plugged
+  into the probe is programmed once with the current settings, so a production jig only
+  has to be fed boards. The probe stays connected and the board is what is swapped; a
+  board is not programmed twice, and unplugging arms the next run. The status bar keeps
+  a tally of every finished run, manual or automatic, with successes and failures counted
+  apart, and a button next to it clears them. A run ends with a notice on screen; the next
+  run closes it, so a jig is never left waiting for a click
 - UI in English, Simplified Chinese, Russian, German and Spanish, following the system
   language or picked from the menu
 
@@ -37,6 +46,8 @@ dapflasher --list                                        # list probes
 dapflasher --identify                                    # read target information
 dapflasher --firmware app.hex --algo STM32F4xx_512.FLM   # program, verify, reset and run
 dapflasher --erase-chip --algo STM32F4xx_512.FLM         # erase only, to unbrick a target
+dapflasher --firmware app.hex --algo STM32F4xx_512.FLM --watch   # program each target board as it is plugged in
+dapflasher --firmware app.hex --algo STM32F4xx_512.FLM --watch --count 50   # ... and stop after 50 boards
 ```
 
 See `dapflasher --help` for every option. Exit codes: `0` success, `1` failure,

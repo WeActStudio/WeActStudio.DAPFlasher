@@ -277,7 +277,19 @@ ProgramResult runSession(const FlashRequest &request,
                                .arg(result.statistics.sectorsErased);
 
     note(result.message);
-    note(QCoreApplication::translate("FlashWorker", "The algorithm used %1 bytes of RAM at %2.")
+
+    /* The run says "finished", so the one thing it must not hide is that
+     * nothing was checked afterwards. verifySkipped is only set when the
+     * verification was asked for and could not be done. */
+    if (result.statistics.verifySkipped) {
+        const QString skipped =
+            QCoreApplication::translate("FlashWorker",
+                "The verification was skipped: the flash could not be read back through the debug port.");
+        note(skipped);
+        result.message += QStringLiteral("\n\n") + skipped;
+    }
+
+    note(QCoreApplication::translate("FlashWorker", "The algorithm and its buffers use %1 bytes of RAM at %2.")
              .arg(result.statistics.ramBytesUsed)
              .arg(hex32(result.statistics.ramBase)));
 

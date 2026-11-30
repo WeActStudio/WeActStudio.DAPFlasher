@@ -221,6 +221,34 @@
         <translation>Ядро не остановилось за %1 мс.</translation>
     </message>
     <message>
+        <source>Halting the core</source>
+        <translation>Остановка ядра</translation>
+    </message>
+    <message>
+        <source>Reading DEMCR</source>
+        <translation>Чтение DEMCR</translation>
+    </message>
+    <message>
+        <source>Writing DEMCR</source>
+        <translation>Запись DEMCR</translation>
+    </message>
+    <message>
+        <source>Requesting the reset</source>
+        <translation>Запрос сброса</translation>
+    </message>
+    <message>
+        <source>Polling DHCSR</source>
+        <translation>Опрос DHCSR</translation>
+    </message>
+    <message>
+        <source>Clearing VC_CORERESET</source>
+        <translation>Сброс VC_CORERESET</translation>
+    </message>
+    <message>
+        <source>Releasing the core</source>
+        <translation>Запуск ядра</translation>
+    </message>
+    <message>
         <source>The probe has no nRESET line; use the software reset instead.</source>
         <translation>У пробника нет линии nRESET; используйте программный сброс.</translation>
     </message>
@@ -473,8 +501,12 @@
         <translation>Программирование завершено за %1 с: страниц %2, байт %3, стёрто секторов %4.</translation>
     </message>
     <message>
-        <source>The algorithm used %1 bytes of RAM at %2.</source>
-        <translation>Алгоритм занял %1 байт ОЗУ по адресу %2.</translation>
+        <source>The algorithm and its buffers use %1 bytes of RAM at %2.</source>
+        <translation>Алгоритм и его буферы занимают %1 байт ОЗУ по адресу %2.</translation>
+    </message>
+    <message>
+        <source>The verification was skipped: the flash could not be read back through the debug port.</source>
+        <translation>Проверка пропущена: не удалось прочитать флеш-память через отладочный порт.</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -726,6 +758,18 @@
         <translation>Пробник:</translation>
     </message>
     <message>
+        <source>Clear</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Set the success and failure counters back to zero.</source>
+        <translation>Обнулить счётчики успешных и неудачных прошивок.</translation>
+    </message>
+    <message>
+        <source>Program on connect</source>
+        <translation>Программировать при подключении</translation>
+    </message>
+    <message>
         <source>Connection:</source>
         <translation>Подключение:</translation>
     </message>
@@ -876,6 +920,30 @@
     <message>
         <source>(no probe found)</source>
         <translation>(пробник не найден)</translation>
+    </message>
+    <message>
+        <source>Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.</source>
+        <translation>Программировать выбранную прошивку, как только на пробнике обнаруживается целевая плата. Отключите плату, чтобы подготовиться к следующей.</translation>
+    </message>
+    <message>
+        <source>Beep when done</source>
+        <translation>Звуковой сигнал по завершении</translation>
+    </message>
+    <message>
+        <source>Play a short tone when a programming run finishes: rising for success, falling for failure.</source>
+        <translation>Короткий звуковой сигнал по завершении программирования: восходящий при успехе, нисходящий при ошибке.</translation>
+    </message>
+    <message>
+        <source>Succeeded %1, failed %2</source>
+        <translation>Успешно %1, с ошибкой %2</translation>
+    </message>
+    <message>
+        <source>Target disconnected; waiting for the next board.</source>
+        <translation>Целевая плата отключена; ожидание следующей.</translation>
+    </message>
+    <message>
+        <source>Target detected: programming automatically.</source>
+        <translation>Обнаружена целевая плата: выполняется автоматическое программирование.</translation>
     </message>
     <message>
         <source>Identifying the target over %1 ...</source>
@@ -1058,8 +1126,16 @@
         <translation>Цель сброшена и выполняется.</translation>
     </message>
     <message>
+        <source>No probe is selected; the automatic programming was skipped.</source>
+        <translation>Пробник не выбран; автоматическое программирование пропущено.</translation>
+    </message>
+    <message>
         <source>Select a CMSIS-DAP probe first.</source>
         <translation>Сначала выберите пробник CMSIS-DAP.</translation>
+    </message>
+    <message>
+        <source>No flash algorithm is selected; the automatic programming was skipped.</source>
+        <translation>Алгоритм программирования не выбран; автоматическое программирование пропущено.</translation>
     </message>
     <message>
         <source>No Algorithm</source>
@@ -1068,6 +1144,10 @@
     <message>
         <source>Select the Keil .FLM flash algorithm that matches the device.</source>
         <translation>Выберите алгоритм программирования Keil .FLM, соответствующий устройству.</translation>
+    </message>
+    <message>
+        <source>No firmware file is selected; the automatic programming was skipped.</source>
+        <translation>Файл прошивки не выбран; автоматическое программирование пропущено.</translation>
     </message>
     <message>
         <source>No Firmware</source>
@@ -1162,7 +1242,7 @@ Exit anyway?</source>
     </message>
     <message>
         <source> (not a probe)</source>
-        <translation type="unfinished" />
+        <translation> (не отладочный зонд)</translation>
     </message>
     <message>
         <source>Transport: %1</source>

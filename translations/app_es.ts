@@ -221,6 +221,34 @@
         <translation>El núcleo no se detuvo en %1 ms.</translation>
     </message>
     <message>
+        <source>Halting the core</source>
+        <translation>Detención del núcleo</translation>
+    </message>
+    <message>
+        <source>Reading DEMCR</source>
+        <translation>Lectura de DEMCR</translation>
+    </message>
+    <message>
+        <source>Writing DEMCR</source>
+        <translation>Escritura de DEMCR</translation>
+    </message>
+    <message>
+        <source>Requesting the reset</source>
+        <translation>Solicitud de reinicio</translation>
+    </message>
+    <message>
+        <source>Polling DHCSR</source>
+        <translation>Sondeo de DHCSR</translation>
+    </message>
+    <message>
+        <source>Clearing VC_CORERESET</source>
+        <translation>Borrado de VC_CORERESET</translation>
+    </message>
+    <message>
+        <source>Releasing the core</source>
+        <translation>Liberación del núcleo</translation>
+    </message>
+    <message>
         <source>The probe has no nRESET line; use the software reset instead.</source>
         <translation>La sonda no tiene línea nRESET; use el reset por software.</translation>
     </message>
@@ -473,8 +501,12 @@
         <translation>Programación terminada en %1 s: %2 páginas, %3 bytes, %4 sectores borrados.</translation>
     </message>
     <message>
-        <source>The algorithm used %1 bytes of RAM at %2.</source>
-        <translation>El algoritmo usó %1 bytes de RAM en %2.</translation>
+        <source>The algorithm and its buffers use %1 bytes of RAM at %2.</source>
+        <translation>El algoritmo y sus búferes usan %1 bytes de RAM en %2.</translation>
+    </message>
+    <message>
+        <source>The verification was skipped: the flash could not be read back through the debug port.</source>
+        <translation>Se ha omitido la verificación: no se pudo releer la memoria flash a través del puerto de depuración.</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -726,6 +758,18 @@
         <translation>Sonda:</translation>
     </message>
     <message>
+        <source>Clear</source>
+        <translation>Poner a cero</translation>
+    </message>
+    <message>
+        <source>Set the success and failure counters back to zero.</source>
+        <translation>Poner a cero los contadores de grabaciones correctas y fallidas.</translation>
+    </message>
+    <message>
+        <source>Program on connect</source>
+        <translation>Programar al conectar</translation>
+    </message>
+    <message>
         <source>Connection:</source>
         <translation>Conexión:</translation>
     </message>
@@ -876,6 +920,30 @@
     <message>
         <source>(no probe found)</source>
         <translation>(no se encontró ninguna sonda)</translation>
+    </message>
+    <message>
+        <source>Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.</source>
+        <translation>Programa el firmware seleccionado en cuanto se detecte una placa de destino en la sonda. Desconecte la placa para preparar la siguiente.</translation>
+    </message>
+    <message>
+        <source>Beep when done</source>
+        <translation>Tono al terminar</translation>
+    </message>
+    <message>
+        <source>Play a short tone when a programming run finishes: rising for success, falling for failure.</source>
+        <translation>Un tono breve al terminar la grabación: ascendente si ha ido bien, descendente si ha fallado.</translation>
+    </message>
+    <message>
+        <source>Succeeded %1, failed %2</source>
+        <translation>Correctas %1, fallidas %2</translation>
+    </message>
+    <message>
+        <source>Target disconnected; waiting for the next board.</source>
+        <translation>Placa de destino desconectada; esperando la siguiente.</translation>
+    </message>
+    <message>
+        <source>Target detected: programming automatically.</source>
+        <translation>Placa de destino detectada: se inicia la programación automática.</translation>
     </message>
     <message>
         <source>Identifying the target over %1 ...</source>
@@ -1058,8 +1126,16 @@
         <translation>El objetivo se ha reiniciado y está en ejecución.</translation>
     </message>
     <message>
+        <source>No probe is selected; the automatic programming was skipped.</source>
+        <translation>No hay ninguna sonda seleccionada; se ha omitido la programación automática.</translation>
+    </message>
+    <message>
         <source>Select a CMSIS-DAP probe first.</source>
         <translation>Seleccione primero una sonda CMSIS-DAP.</translation>
+    </message>
+    <message>
+        <source>No flash algorithm is selected; the automatic programming was skipped.</source>
+        <translation>No hay ningún algoritmo de grabación seleccionado; se ha omitido la programación automática.</translation>
     </message>
     <message>
         <source>No Algorithm</source>
@@ -1068,6 +1144,10 @@
     <message>
         <source>Select the Keil .FLM flash algorithm that matches the device.</source>
         <translation>Seleccione el algoritmo de programación Keil .FLM que corresponda al dispositivo.</translation>
+    </message>
+    <message>
+        <source>No firmware file is selected; the automatic programming was skipped.</source>
+        <translation>No hay ningún archivo de firmware seleccionado; se ha omitido la programación automática.</translation>
     </message>
     <message>
         <source>No Firmware</source>
@@ -1162,7 +1242,7 @@ Exit anyway?</source>
     </message>
     <message>
         <source> (not a probe)</source>
-        <translation type="unfinished" />
+        <translation> (no es una sonda)</translation>
     </message>
     <message>
         <source>Transport: %1</source>

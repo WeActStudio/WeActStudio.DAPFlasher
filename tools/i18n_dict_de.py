@@ -113,6 +113,13 @@ DE = {
         "Software-Reset.",
     "The core register transfer timed out.":
         "Zeitüberschreitung bei der Kernregister-Übertragung.",
+    "Halting the core": "Anhalten des Kerns",
+    "Reading DEMCR": "DEMCR lesen",
+    "Writing DEMCR": "DEMCR schreiben",
+    "Requesting the reset": "Reset anfordern",
+    "Polling DHCSR": "DHCSR abfragen",
+    "Clearing VC_CORERESET": "VC_CORERESET löschen",
+    "Releasing the core": "Kern freigeben",
     "Internal error: no register buffer.": "Interner Fehler: kein Registerpuffer.",
 
     # ----------------------------------------------------------------- DapTransport
@@ -226,10 +233,13 @@ DE = {
         "Ziel: %1 (CPUID 0x%2, DP IDCODE 0x%3)",
     "The whole chip was erased in %1 s; the target is left halted.":
         "Der ganze Chip wurde in %1 s gelöscht; das Ziel bleibt angehalten.",
+    "Product firmware: %1": "Produkt-Firmware: %1",
     "Programming finished in %1 s: %2 pages, %3 bytes, %4 sectors erased.":
         "Programmierung in %1 s beendet: %2 Seiten, %3 Byte, %4 Sektoren gelöscht.",
-    "The algorithm used 0x%1 of RAM at %2.":
-        "Der Algorithmus hat 0x%1 RAM bei %2 belegt.",
+    "The algorithm and its buffers use %1 bytes of RAM at %2.":
+        "Der Algorithmus und seine Puffer belegen %1 Bytes RAM bei %2.",
+    "The verification was skipped: the flash could not be read back through the debug port.":
+        "Die Prüfung wurde übersprungen: Der Flash-Speicher konnte nicht über den Debug-Port zurückgelesen werden.",
     "The SWD link failed at %1; retrying at %2.":
         "Die SWD-Verbindung ist bei %1 ausgefallen; neuer Versuch mit %2.",
     "Retrying at a slower clock ...": "Neuer Versuch mit langsamerem Takt...",
@@ -368,6 +378,32 @@ DE = {
     "Select Algorithm(&A)...": "Algorithmus auswählen(&A)...",
     "Tools(&T)": "Werkzeuge(&T)",
     "Refresh Probes(&R)": "Probes aktualisieren(&R)",
+    "Succeeded %1, failed %2":
+        "Erfolgreich %1, fehlgeschlagen %2",
+    "Clear":
+        "Zurücksetzen",
+    "Set the success and failure counters back to zero.":
+        "Die Zähler für Erfolg und Fehler auf null setzen.",
+    "Beep when done":
+        "Signalton am Ende",
+    "Play a short tone when a programming run finishes: rising for success, falling for failure.":
+        "Ein kurzer Signalton am Ende der Programmierung: aufsteigend bei Erfolg, absteigend bei einem Fehler.",
+    "Program on connect":
+        "Beim Verbinden programmieren",
+    "Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.":
+        "Die ausgewählte Firmware programmieren, sobald am Probe eine Zielplatine erkannt wird. Platine abziehen, um die nächste vorzubereiten.",
+    "Target detected: programming automatically.":
+        "Zielplatine erkannt: die Programmierung startet automatisch.",
+    "This session: %1 ok, %2 failed":
+        "In diesem Durchlauf: %1 erfolgreich, %2 fehlgeschlagen",
+    "Target disconnected; waiting for the next board.":
+        "Zielplatine getrennt; warten auf die nächste.",
+    "No probe is selected; the automatic programming was skipped.":
+        "Keine Debug-Probe ausgewählt; die automatische Programmierung wurde übersprungen.",
+    "No flash algorithm is selected; the automatic programming was skipped.":
+        "Kein Flash-Algorithmus ausgewählt; die automatische Programmierung wurde übersprungen.",
+    "No firmware file is selected; the automatic programming was skipped.":
+        "Keine Firmware-Datei ausgewählt; die automatische Programmierung wurde übersprungen.",
     "Rescan Algorithms(&L)": "Algorithmen neu suchen(&L)",
     "Show All USB HID Devices(&H)": "Alle USB-HID-Geräte anzeigen(&H)",
     "Clear Log(&C)": "Protokoll leeren(&C)",
@@ -497,6 +533,7 @@ DE = {
     "HID init failed: %1": "HID-Initialisierung fehlgeschlagen: %1",
     "HID init failed.": "HID-Initialisierung fehlgeschlagen.",
     "HID device": "HID-Gerät",
+    " (not a probe)": " (keine Debug-Sonde)",
     " (in use)": " (in Benutzung)",
     "Transport: %1": "Transport: %1",
     "Product: %1": "Produkt: %1",

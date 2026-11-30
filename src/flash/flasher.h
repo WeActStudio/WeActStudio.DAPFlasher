@@ -40,6 +40,9 @@ struct FlashStatistics
     quint32 ramBytesUsed = 0;
     quint32 ramBase = 0;
 
+    /** The verification was asked for but could not be carried out. */
+    bool verifySkipped = false;
+
     /** The configured hardware reset never reached the target (no nRESET
      *  wire) and the run continued with a software reset. */
     bool resetFellBack = false;
@@ -124,7 +127,7 @@ private:
 
     bool verifyFlash(const FlashAlgo &algo, const Layout &layout,
                      const QVector<FlashRange> &ranges,
-                     const FlasherCallbacks &callbacks, QString &error);
+                     const FlasherCallbacks &callbacks, FlashStatistics &stats, QString &error);
 
     bool reportProgress(const FlasherCallbacks &callbacks, int percent, const QString &status);
     bool isCancelled(const FlasherCallbacks &callbacks);

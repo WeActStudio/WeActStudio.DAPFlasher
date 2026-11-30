@@ -18,7 +18,7 @@ TEMPLATE = app
 # Executable name
 TARGET   = "WeAct Studio DAP Flasher"
 
-VERSION  = 1.0.2
+VERSION  = 1.0.3
 DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 
 CONFIG  -= debug_and_release debug_and_release_target

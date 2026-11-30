@@ -22,8 +22,16 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QTextStream>
+#include <QThread>
 
 namespace {
+
+/* --watch: how often the target is looked at, and how many polls are skipped
+ * after a run. A run ends with a reset, and the DP is unreachable for a moment
+ * right after it - which would read as "the board was pulled" and start
+ * another run the second it answers again. */
+const int kWatchIntervalMs = 500;
+const int kWatchCooldownPolls = 2;
 
 QTextStream &out()
 {
@@ -49,6 +57,7 @@ void printUsage()
     out() << "  dapflasher --list\n";
     out() << "  dapflasher --identify [options]\n";
     out() << "  dapflasher --firmware <file> --algo <file.flm> [options]\n";
+    out() << "  dapflasher --firmware <file> --algo <file.flm> --watch [--interval <ms>]\n";
     out() << "  dapflasher --erase-chip --algo <file.flm>\n";
     out() << "  dapflasher --halt | --run | --reset [options]\n\n";
     out() << "Options:\n";
@@ -63,6 +72,10 @@ void printUsage()
     out() << "                       target that holds the debug access is brought back\n";
     out() << "  --no-verify          Skip the verification\n";
     out() << "  --no-reset           Leave the target halted after programming\n";
+    out() << "  --watch              Keep running and program each target board that\n";
+    out() << "                       is connected. Ctrl+C stops the watch\n";
+    out() << "  --count <n>          Stop the watch after n boards; 0 means never\n";
+    out() << "  --interval <ms>      How often --watch looks at the target (default 500)\n";
     out() << "  --reset-mode <mode>  Reset mode: software, hardware or auto (default software)\n";
     out() << "  --all-hid            Also list USB HID devices that are not CMSIS-DAP\n";
     out() << "  --lang <code>        Output language: auto, en, zh_CN, ru, de or es\n"
@@ -171,6 +184,9 @@ int cliRun(const QStringList &arguments)
     bool runRequested = false;
     bool resetRequested = false;
     bool allHid = false;
+    bool watchRequested = false;
+    int intervalMs = kWatchIntervalMs;
+    int boardCount = 0;                 /* --count, 0 = no limit */
     int probeIndex = 0;                 /* as printed by --list, 1 based */
 
     for (int i = 0; i < arguments.size(); ++i) {
@@ -227,6 +243,29 @@ int cliRun(const QStringList &arguments)
         }
         if (argument == QLatin1String("--all-hid")) {
             allHid = true;
+            continue;
+        }
+        if (argument == QLatin1String("--watch")) {
+            watchRequested = true;
+            continue;
+        }
+        if (optionValue(arguments, i, QStringLiteral("--interval"), argument, value)) {
+            bool ok = false;
+            intervalMs = value.toInt(&ok);
+            if (!ok || intervalMs < 50 || intervalMs > 60000) {
+                err() << "Invalid --interval value: " << value
+                      << " (50 ... 60000 ms)\n";
+                return 2;
+            }
+            continue;
+        }
+        if (optionValue(arguments, i, QStringLiteral("--count"), argument, value)) {
+            bool ok = false;
+            boardCount = value.toInt(&ok);
+            if (!ok || boardCount < 0) {
+                err() << "Invalid --count value: " << value << " (0 or more)\n";
+                return 2;
+            }
             continue;
         }
         if (optionValue(arguments, i, QStringLiteral("--lang"), argument, value)) {
@@ -286,6 +325,169 @@ int cliRun(const QStringList &arguments)
 
     if (listRequested)
         return listProbes(allHid);
+
+    if (watchRequested
+        && (haltRequested || runRequested || resetRequested || identifyRequested)) {
+        err() << "--watch programs boards as they appear; it cannot be combined "
+                 "with --identify, --halt, --run or --reset.\n";
+        return 2;
+    }
+
+    if (boardCount > 0 && !watchRequested) {
+        err() << "--count limits the watch loop; it needs --watch.\n";
+        return 2;
+    }
+
+    /* ---------- programming parameters ---------- */
+    if (request.algoPath.isEmpty()) {
+        err() << "No flash algorithm given (--algo).\n";
+        return 2;
+    }
+
+    /* Without a firmware the only thing left to do is to erase, and that is
+     * the one operation that brings a target back whose own program holds the
+     * debug access - so the combination is an action, not a mistake. */
+    const bool eraseOnly = request.eraseWholeChip && request.firmwarePath.isEmpty();
+
+    if (!eraseOnly && request.firmwarePath.isEmpty()) {
+        err() << "No firmware given (--firmware).\n";
+        return 2;
+    }
+    if (!QFileInfo(request.algoPath).isFile()) {
+        err() << "Algorithm not found: " << request.algoPath << "\n";
+        return 1;
+    }
+    if (!eraseOnly && !QFileInfo(request.firmwarePath).isFile()) {
+        err() << "Firmware not found: " << request.firmwarePath << "\n";
+        return 1;
+    }
+
+    /* One programming run against one probe. Used by both the single run and
+     * the watch loop, so the two print exactly the same thing. */
+    const auto programOne = [&request](const DapProbeInfo &probe) {
+        FlashRequest one = request;
+        one.probe = probe;
+
+        int lastPercent = -1;
+        QString lastStatus;
+
+        const ProgramResult result = runProgramSession(
+            one,
+            [&lastPercent, &lastStatus](int percent, const QString &status) {
+                /* Two steps can land on the same percentage - the first sector
+                 * to be erased shares its number with the initialisation that
+                 * came before it - so looking at the number alone swallowed
+                 * the status of whichever one came second. Both have to match
+                 * to be a repeat. */
+                if (percent == lastPercent && status == lastStatus)
+                    return true;
+
+                lastPercent = percent;
+                lastStatus = status;
+                out() << QStringLiteral("[%1%] %2\n").arg(percent, 3).arg(status);
+                out().flush();
+                return true;
+            },
+            [](const QString &message, bool isError) {
+                QTextStream &stream = isError ? err() : out();
+                stream << message << "\n";
+                stream.flush();
+            },
+            []() { return false; });
+
+        /* No summary line on success: the worker already logged it through its
+         * note() before it reported success, so printing result.message again
+         * made every run end with that one line twice. A failure is the other
+         * way round - that path has no note() of its own. */
+        if (!result.ok) {
+            err() << "\nFailed: " << result.message << "\n";
+            return false;
+        }
+
+        return true;
+    };
+
+    /* ---------- watch: program each board plugged into the probe ---------- */
+    if (watchRequested) {
+        out() << "Watching for a target board. Press Ctrl+C to stop.\n";
+        out().flush();
+
+        QString probeKey;
+        bool haveState = false;     /* one sample taken for this probe */
+        bool present = false;
+        int cooldown = 0;
+        int ok = 0;
+        int failed = 0;
+
+        for (;;) {
+            QString enumerateError;
+            const QList<DapProbeInfo> found = dapEnumerateProbes(allHid, &enumerateError);
+
+            if (!found.isEmpty()) {
+                const int index = (probeIndex > 0 && probeIndex <= found.size())
+                                      ? probeIndex - 1 : 0;
+                const DapProbeInfo probe = found.at(index);
+
+                /* A different probe is a different target baseline: whatever
+                 * answers behind it has not "just arrived". */
+                if (probe.key() != probeKey) {
+                    probeKey = probe.key();
+                    haveState = false;
+                }
+
+                if (cooldown > 0) {
+                    --cooldown;
+                } else {
+                    bool now = false;
+                    QString presenceError;
+
+                    if (targetPresent(probe, request.clockHz, now, presenceError)) {
+                        if (!haveState) {
+                            haveState = true;
+                            present = now;
+                            out() << (now ? "Target already present; waiting for the next board.\n"
+                                          : "No target; waiting for a board.\n");
+                            out().flush();
+                        } else if (now != present) {
+                            present = now;
+
+                            if (present) {
+                                out() << "Target detected: programming.\n";
+                                out().flush();
+
+                                if (programOne(probe))
+                                    ++ok;
+                                else
+                                    ++failed;
+
+                                out() << QStringLiteral("Boards: %1 ok, %2 failed\n")
+                                             .arg(ok)
+                                             .arg(failed);
+                                out().flush();
+
+                                if (boardCount > 0 && ok >= boardCount) {
+                                    out() << "Programmed " << boardCount
+                                          << " board(s); stopping.\n";
+                                    out().flush();
+                                    return failed == 0 ? 0 : 1;
+                                }
+
+                                /* The run ends with a reset, and the DP is gone
+                                 * for a moment; that gap is not a new board. */
+                                present = true;
+                                cooldown = kWatchCooldownPolls;
+                            } else {
+                                out() << "Target disconnected; waiting for the next board.\n";
+                                out().flush();
+                            }
+                        }
+                    }
+                }
+            }
+
+            QThread::msleep(static_cast<unsigned long>(intervalMs));
+        }
+    }
 
     /* ---------- pick the probe ---------- */
     QString error;
@@ -369,67 +571,7 @@ int cliRun(const QStringList &arguments)
     }
 
     /* ---------- programming ---------- */
-    if (request.algoPath.isEmpty()) {
-        err() << "No flash algorithm given (--algo).\n";
-        return 2;
-    }
-
-    /* Without a firmware the only thing left to do is to erase, and that is
-     * the one operation that brings a target back whose own program holds the
-     * debug access - so the combination is an action, not a mistake. */
-    const bool eraseOnly = request.eraseWholeChip && request.firmwarePath.isEmpty();
-
-    if (!eraseOnly && request.firmwarePath.isEmpty()) {
-        err() << "No firmware given (--firmware).\n";
-        return 2;
-    }
-    if (!QFileInfo(request.algoPath).isFile()) {
-        err() << "Algorithm not found: " << request.algoPath << "\n";
-        return 1;
-    }
-    if (!eraseOnly && !QFileInfo(request.firmwarePath).isFile()) {
-        err() << "Firmware not found: " << request.firmwarePath << "\n";
-        return 1;
-    }
-
-    int lastPercent = -1;
-    QString lastStatus;
-
-    const ProgramResult result = runProgramSession(
-        request,
-        [&lastPercent, &lastStatus](int percent, const QString &status) {
-            /* Two steps can land on the same percentage - the first sector to
-             * be erased shares its number with the initialisation that came
-             * before it - so looking at the number alone swallowed the status
-             * of whichever one came second. Both have to match to be a
-             * repeat. */
-            if (percent == lastPercent && status == lastStatus)
-                return true;
-
-            lastPercent = percent;
-            lastStatus = status;
-            out() << QStringLiteral("[%1%] %2\n").arg(percent, 3).arg(status);
-            out().flush();
-            return true;
-        },
-        [](const QString &message, bool isError) {
-            QTextStream &stream = isError ? err() : out();
-            stream << message << "\n";
-            stream.flush();
-        },
-        []() { return false; });
-
-    if (!result.ok) {
-        err() << "\nFailed: " << result.message << "\n";
-        return 1;
-    }
-
-    /* No summary line here: the worker already logged it through its note()
-     * before it reported success, so printing result.message again made every
-     * run end with that one line twice. A failure is the other way round -
-     * that path has no note() of its own - which is why the branch above does
-     * print. This mirrors what the graphical program does. */
-    return 0;
+    return programOne(request.probe) ? 0 : 1;
 }
 
 int cliForwardToConsoleApp(const QStringList &arguments)

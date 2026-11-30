@@ -111,6 +111,13 @@ ES = {
         "La sonda no tiene línea nRESET; use el reset por software.",
     "The core register transfer timed out.":
         "Se agotó el tiempo de espera en la transferencia de registros del núcleo.",
+    "Halting the core": "Detención del núcleo",
+    "Reading DEMCR": "Lectura de DEMCR",
+    "Writing DEMCR": "Escritura de DEMCR",
+    "Requesting the reset": "Solicitud de reinicio",
+    "Polling DHCSR": "Sondeo de DHCSR",
+    "Clearing VC_CORERESET": "Borrado de VC_CORERESET",
+    "Releasing the core": "Liberación del núcleo",
     "Internal error: no register buffer.": "Error interno: no hay búfer de registros.",
 
     # ----------------------------------------------------------------- DapTransport
@@ -222,10 +229,15 @@ ES = {
         "Objetivo: %1 (CPUID 0x%2, DP IDCODE 0x%3)",
     "The whole chip was erased in %1 s; the target is left halted.":
         "Se borró todo el chip en %1 s; el objetivo queda detenido.",
+    "Product firmware: %1": "Firmware del producto: %1",
     "Programming finished in %1 s: %2 pages, %3 bytes, %4 sectors erased.":
         "Programación terminada en %1 s: %2 páginas, %3 bytes, %4 sectores "
         "borrados.",
-    "The algorithm used 0x%1 of RAM at %2.": "El algoritmo usó 0x%1 de RAM en %2.",
+    "The algorithm and its buffers use %1 bytes of RAM at %2.":
+        "El algoritmo y sus búferes usan %1 bytes de RAM en %2.",
+    "The verification was skipped: the flash could not be read back through the debug port.":
+        "Se ha omitido la verificación: no se pudo releer la memoria flash a través del "
+        "puerto de depuración.",
     "The SWD link failed at %1; retrying at %2.":
         "El enlace SWD falló a %1; reintentando a %2.",
     "Retrying at a slower clock ...": "Reintentando con una frecuencia más baja...",
@@ -361,6 +373,32 @@ ES = {
     "Select Algorithm(&A)...": "Seleccionar algoritmo(&A)...",
     "Tools(&T)": "Herramientas(&T)",
     "Refresh Probes(&R)": "Actualizar sondas(&R)",
+    "Succeeded %1, failed %2":
+        "Correctas %1, fallidas %2",
+    "Clear":
+        "Poner a cero",
+    "Set the success and failure counters back to zero.":
+        "Poner a cero los contadores de grabaciones correctas y fallidas.",
+    "Beep when done":
+        "Tono al terminar",
+    "Play a short tone when a programming run finishes: rising for success, falling for failure.":
+        "Un tono breve al terminar la grabación: ascendente si ha ido bien, descendente si ha fallado.",
+    "Program on connect":
+        "Programar al conectar",
+    "Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.":
+        "Programa el firmware seleccionado en cuanto se detecte una placa de destino en la sonda. Desconecte la placa para preparar la siguiente.",
+    "Target detected: programming automatically.":
+        "Placa de destino detectada: se inicia la programación automática.",
+    "This session: %1 ok, %2 failed":
+        "En esta sesión: %1 correctas, %2 fallidas",
+    "Target disconnected; waiting for the next board.":
+        "Placa de destino desconectada; esperando la siguiente.",
+    "No probe is selected; the automatic programming was skipped.":
+        "No hay ninguna sonda seleccionada; se ha omitido la programación automática.",
+    "No flash algorithm is selected; the automatic programming was skipped.":
+        "No hay ningún algoritmo de grabación seleccionado; se ha omitido la programación automática.",
+    "No firmware file is selected; the automatic programming was skipped.":
+        "No hay ningún archivo de firmware seleccionado; se ha omitido la programación automática.",
     "Rescan Algorithms(&L)": "Reexplorar algoritmos(&L)",
     "Show All USB HID Devices(&H)": "Mostrar todos los dispositivos USB HID(&H)",
     "Clear Log(&C)": "Borrar registro(&C)",
@@ -491,6 +529,7 @@ ES = {
     "HID init failed: %1": "Error al inicializar HID: %1",
     "HID init failed.": "Error al inicializar HID.",
     "HID device": "Dispositivo HID",
+    " (not a probe)": " (no es una sonda)",
     " (in use)": " (en uso)",
     "Transport: %1": "Transporte: %1",
     "Product: %1": "Producto: %1",

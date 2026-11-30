@@ -132,6 +132,42 @@ TargetInfo targetIdentifyQuiet(const DapProbeInfo &probe, quint32 clockHz, QStri
     return info;
 }
 
+bool targetPresent(const DapProbeInfo &probe, quint32 clockHz, bool &present, QString &error)
+{
+    present = false;
+
+    CmsisDap link;
+    if (!link.open(probe, error))
+        return false;
+
+    QString ignored;
+    link.connectSwd(ignored);
+    link.setClock(clockHz, ignored);
+    link.configureTransfer(0, 1000, 0, ignored);
+
+    /* A plain read first: a DP that answers is read with no side effect at
+     * all. The line reset is only added when it stays silent, and it is still
+     * the gentle step - DP state only, no system reset, no halt. */
+    quint32 dpIdCode = 0;
+
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (!link.swdReadDp(0x00u, dpIdCode, ignored))
+            dpIdCode = 0;
+
+        /* All ones or all zeros is what a floating read line produces */
+        if (dpIdCode != 0 && dpIdCode != 0xFFFFFFFFu) {
+            present = true;
+            break;
+        }
+
+        if (attempt == 0)
+            link.swdLineReset(ignored);
+    }
+
+    link.close();
+    return true;
+}
+
 bool targetHalt(const DapProbeInfo &probe, quint32 clockHz, const SessionLog &log,
                 TargetInfo *info, QString &error)
 {

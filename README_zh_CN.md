@@ -13,7 +13,9 @@
 - 固件支持 Intel HEX 和原始 BIN，选完（或拖进窗口）即显示大小、地址范围、数据块数与校验和
 - 自动扫描本机 Keil 安装目录和 Packs 里的 `.FLM`，加载后显示 Flash 几何（页大小、扇区数）
 - 整片擦除、写后校验、软件/硬件复位、烧完直接运行，均可勾选
+- 完成后提示音可勾选开启：成功为上行三音，失败为下行两音，工装台上不用盯着日志
 - 底部 Halt / Run / Reset 可随时控制目标芯片
+- **连接后自动烧录**：勾选后，探针上每接入一块目标板就按当前设置自动烧录一次，产线工装只需插板。探针保持连接、交换的是目标板；同一块板不会被重复烧录，拔下即为下一块板待命。窗口底部状态栏统计每一次完成的烧录（手动与自动都计），成功与失败分开显示，旁边的按钮可清零。每次烧录结束都会弹出提示框，下一次烧录开始时自动关闭，产线无需人工点掉
 - 界面支持简体中文、English、Русский、Deutsch、Español，可跟随系统
 
 ## 快速上手
@@ -27,6 +29,8 @@ dapflasher --list                                        # 列出探针
 dapflasher --identify                                    # 读目标芯片信息
 dapflasher --firmware app.hex --algo STM32F4xx_512.FLM   # 烧录 + 校验 + 复位运行
 dapflasher --erase-chip --algo STM32F4xx_512.FLM         # 只擦整片，用于救砖
+dapflasher --firmware app.hex --algo STM32F4xx_512.FLM --watch   # 探针上每接入一块目标板就烧录一次，Ctrl+C 退出
+dapflasher --firmware app.hex --algo STM32F4xx_512.FLM --watch --count 50   # 烧完 50 块自动结束
 ```
 
 全部参数见 `dapflasher --help`；退出码 `0` 成功、`1` 失败、`2` 参数错误。

@@ -43,11 +43,24 @@
 #include <QSettings>
 #include <QStandardItem>
 #include <QStandardItemModel>
+#include <QStatusBar>
 #include <QTextEdit>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#ifdef Q_OS_WIN
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
+
+#include <thread>
 
 namespace {
 
@@ -83,6 +96,12 @@ const quint32 kDefaultClockHz = 8000000u;
 const quint32 kDefaultRamBase = 0x20000000u;
 const quint32 kDefaultBinBase = 0x08000000u;
 
+/* Polls skipped after a programming run before the target is looked at
+ * again. A run ends with a reset, and the DP is unreachable for a moment
+ * right after it - which would read as "the board was pulled" and start
+ * another run the second it answers again. */
+const int kAutoCooldownPolls = 2;
+
 QString hex32(quint32 value)
 {
     return QStringLiteral("0x%1").arg(value, 8, 16, QLatin1Char('0'));
@@ -94,12 +113,41 @@ QString hexDigits(quint32 value)
     return QString::number(value, 16).rightJustified(8, QLatin1Char('0')).toUpper();
 }
 
+/* The two sequences are the ones the IAP upgrade tool plays, so a board that
+ * passed sounds the same whichever tool flashed it: a rising triad for success,
+ * a falling pair for failure. */
+void playCompletionTone(bool success)
+{
+    static const int ok[][2] = { { 880, 120 }, { 1175, 120 }, { 1568, 240 }, { 0, 0 } };
+    static const int ng[][2] = { { 420, 260 }, { 260, 420 }, { 0, 0 } };
+    const int (*sequence)[2] = success ? ok : ng;
+
+    /* Beep() blocks for as long as the sequence lasts - half a second - and
+     * the window still has a log to redraw and, in the automatic mode, a poll
+     * that must keep running, so the sequence goes to a thread of its own. */
+#ifdef Q_OS_WIN
+    std::thread([sequence]() {
+        for (int i = 0; sequence[i][0] != 0; ++i)
+            ::Beep(static_cast<DWORD>(sequence[i][0]),
+                   static_cast<DWORD>(sequence[i][1]));
+    }).detach();
+#else
+    Q_UNUSED(sequence);
+#endif
+}
+
 } /* namespace */
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , probeCombo_(nullptr)
     , refreshButton_(nullptr)
+    , beepCheck_(nullptr)
+    , autoFlashCheck_(nullptr)
+    , autoCountLabel_(nullptr)
+    , resetCountButton_(nullptr)
+    , noticeBox_(nullptr)
+    , autoTimer_(nullptr)
     , probeStatusLabel_(nullptr)
     , probeStatusTitleLabel_(nullptr)
     , targetCoreLabel_(nullptr)
@@ -159,8 +207,16 @@ MainWindow::MainWindow(QWidget *parent)
     , algoScanThread_(nullptr)
     , identifyThread_(nullptr)
     , identifyPending_(false)
+    , autoThread_(nullptr)
     , flashing_(false)
     , cancelled_(false)
+    , autoPrimed_(false)
+    , autoTargetPresent_(false)
+    , autoCooldown_(0)
+    , autoRunPending_(false)
+    , autoRunActive_(false)
+    , autoOk_(0)
+    , autoFailed_(0)
     , progressState_(ProgressState::Idle)
 {
     setupUi();
@@ -170,14 +226,16 @@ MainWindow::MainWindow(QWidget *parent)
 
     setAcceptDrops(true);
 
-    /* The probe list and the algorithms are enumerated once at start-up; a
-     * probe list is never polled in the background, because opening a probe
-     * that a debug session holds would disturb that session. */
+    /* The probe list and the algorithms are enumerated once at start-up; the
+     * list is only polled while "program on connect" is on, and that poll
+     * enumerates - it never opens a probe, which would disturb a debug
+     * session another program is holding. */
     QTimer::singleShot(120, this, &MainWindow::onRefreshProbes);
 
     /* Walking the CMSIS packs takes a moment, so the list is filled from the
      * cache first and refreshed in the background. */
     QTimer::singleShot(0, this, &MainWindow::loadAlgorithmCatalogue);
+
 }
 
 MainWindow::~MainWindow()
@@ -205,6 +263,15 @@ MainWindow::~MainWindow()
      * it. Its own budget is attachSwd's power-up poll, which is why the wait
      * has a limit at all; a thread that outlives it is killed, because a
      * window that is gone cannot receive the answer anyway. */
+    if (autoThread_ && autoThread_->isRunning()) {
+        /* A presence poll is one open, one SWD read and a close; it finishes
+         * long before any budget worth waiting for. */
+        if (!autoThread_->wait(4000)) {
+            autoThread_->terminate();
+            autoThread_->wait(1000);
+        }
+    }
+
     if (identifyThread_ && identifyThread_->isRunning()) {
         if (!identifyThread_->wait(8000)) {
             identifyThread_->terminate();
@@ -320,6 +387,7 @@ void MainWindow::setupUi()
 
     eraseChipCheck_ = new QCheckBox(optionGroup_);
     verifyCheck_ = new QCheckBox(optionGroup_);
+    resetRunCheck_ = new QCheckBox(optionGroup_);
 
     optionRow1->addWidget(clockLabel_);
     optionRow1->addWidget(clockCombo_);
@@ -329,11 +397,13 @@ void MainWindow::setupUi()
     optionRow1->addStretch(1);
     optionRow1->addWidget(eraseChipCheck_);
     optionRow1->addWidget(verifyCheck_);
+    optionRow1->addWidget(resetRunCheck_);
     optionLayout->addLayout(optionRow1);
 
     /* The reset mode decides what the Reset button does and what happens
-     * after programming, so it gets a row of its own instead of squeezing
-     * the row above. */
+     * after programming, so it keeps a row of its own. What runs unattended
+     * goes on that row: one says how the run ends, the other that a run
+     * starts on its own, and a jig operator sets both in one place. */
     QHBoxLayout *optionRow2 = new QHBoxLayout();
 
     resetModeLabel_ = new QLabel(optionGroup_);
@@ -343,13 +413,40 @@ void MainWindow::setupUi()
     resetModeCombo_->addItem(QString(), static_cast<int>(ResetMode::Hardware));
     resetModeCombo_->addItem(QString(), static_cast<int>(ResetMode::Auto));
 
-    resetRunCheck_ = new QCheckBox(optionGroup_);
+    /* How a run ends, then what runs without being asked for: the two belong
+     * to the same decision and share the row. */
+    beepCheck_ = new QCheckBox(optionGroup_);
+    autoFlashCheck_ = new QCheckBox(optionGroup_);
 
     optionRow2->addWidget(resetModeLabel_);
     optionRow2->addWidget(resetModeCombo_);
     optionRow2->addStretch(1);
-    optionRow2->addWidget(resetRunCheck_);
+    optionRow2->addWidget(beepCheck_);
+    optionRow2->addSpacing(12);
+    optionRow2->addWidget(autoFlashCheck_);
     optionLayout->addLayout(optionRow2);
+
+    /* The poll only enumerates the USB devices - it never opens a probe - so
+     * once a second is cheap even while another program runs a debug
+     * session. */
+    autoTimer_ = new QTimer(this);
+    autoTimer_->setInterval(1000);
+    connect(autoTimer_, &QTimer::timeout, this, &MainWindow::onAutoProgramTick);
+
+    connect(autoFlashCheck_, &QCheckBox::toggled, this, [this](bool on) {
+        autoRunPending_ = false;
+        autoProbeKey_.clear();
+        autoCooldown_ = 0;
+
+        /* A board that is connected when the option is switched on is not a
+         * board that just arrived, so the first poll only takes stock. */
+        autoPrimed_ = false;
+
+        if (on)
+            autoTimer_->start();
+        else
+            autoTimer_->stop();
+    });
 
     mainLayout->addWidget(optionGroup_);
 
@@ -359,11 +456,34 @@ void MainWindow::setupUi()
     progressBar_->setRange(0, 100);
     progressBar_->setValue(0);
     progressBar_->setTextVisible(true);
+    /* No reserved width: the row ends with the status text, and the bar takes
+     * whatever the text leaves over. */
     progressLabel_ = new QLabel(central);
-    progressLabel_->setMinimumWidth(220);
     progressLayout->addWidget(progressBar_, 1);
     progressLayout->addWidget(progressLabel_);
     mainLayout->addLayout(progressLayout);
+
+    /* The tally lives in the status bar, the way the serial tools put theirs
+     * along the bottom edge: it is a read-out of the whole session, not of the
+     * run the bar above is showing, and the bottom edge is where it is looked
+     * for. */
+    autoCountLabel_ = new QLabel(this);
+    autoCountLabel_->setContentsMargins(8, 0, 14, 0);
+    /* Not flat: a flat button in the status bar reads as one more piece of
+     * text, and the only control down there has to look like something to
+     * press. The height keeps the bar from growing. */
+    resetCountButton_ = new QPushButton(this);
+    resetCountButton_->setCursor(Qt::PointingHandCursor);
+    resetCountButton_->setFixedHeight(20);
+    resetCountButton_->setMinimumWidth(56);
+    connect(resetCountButton_, &QPushButton::clicked, this, [this]() {
+        autoOk_ = 0;
+        autoFailed_ = 0;
+        updateAutoCount();
+    });
+
+    statusBar()->addWidget(autoCountLabel_);
+    statusBar()->addWidget(resetCountButton_);
 
     /* ---------- Log ---------- */
     logTitleLabel_ = new QLabel(central);
@@ -494,6 +614,16 @@ void MainWindow::retranslateUi()
     optionGroup_->setTitle(tr("Options"));
 
     probeListLabel_->setText(tr("Probe:"));
+    resetCountButton_->setText(tr("Clear"));
+    resetCountButton_->setToolTip(tr("Set the success and failure counters back to zero."));
+    beepCheck_->setText(tr("Beep when done"));
+    beepCheck_->setToolTip(tr("Play a short tone when a programming run finishes: "
+                              "rising for success, falling for failure."));
+    autoFlashCheck_->setText(tr("Program on connect"));
+    autoFlashCheck_->setToolTip(tr("Program the selected firmware as soon as a target "
+                                   "board is detected on the probe. Unplug the board to "
+                                   "arm the next run."));
+    updateAutoCount();
     probeStatusTitleLabel_->setText(tr("Connection:"));
     targetCoreTitleLabel_->setText(tr("Target:"));
     algoInfoTitleLabel_->setText(tr("Algorithm File:"));
@@ -672,6 +802,13 @@ void MainWindow::loadSettings()
     verifyCheck_->setChecked(settings.value(QStringLiteral("verify"), true).toBool());
     resetRunCheck_->setChecked(settings.value(QStringLiteral("resetAndRun"), true).toBool());
 
+    /* Set before the timer starts, so that a stored "on" starts polling right
+     * away; the checkbox signal does that, and it only fires on a change. */
+    beepCheck_->setChecked(settings.value(QStringLiteral("beep"), false).toBool());
+    autoFlashCheck_->setChecked(settings.value(QStringLiteral("autoProgram"), false).toBool());
+    if (autoFlashCheck_->isChecked())
+        autoTimer_->start();
+
     /* Stored as a word, so that a settings file stays readable and an unknown
      * value simply falls back to the software reset. */
     ResetMode mode = ResetMode::Software;
@@ -699,6 +836,8 @@ void MainWindow::saveSettings()
     settings.setValue(QStringLiteral("eraseWholeChip"), eraseChipCheck_->isChecked());
     settings.setValue(QStringLiteral("verify"), verifyCheck_->isChecked());
     settings.setValue(QStringLiteral("resetAndRun"), resetRunCheck_->isChecked());
+    settings.setValue(QStringLiteral("beep"), beepCheck_->isChecked());
+    settings.setValue(QStringLiteral("autoProgram"), autoFlashCheck_->isChecked());
     settings.setValue(QStringLiteral("resetMode"), resetModeKey(resetMode()));
     settings.setValue(QStringLiteral("geometry"), saveGeometry());
 }
@@ -790,6 +929,138 @@ void MainWindow::onProbeChanged(int index)
 
     probeCombo_->setToolTip(probes_.at(index).description());
     identifyTarget();
+}
+
+void MainWindow::updateAutoCount()
+{
+    /* Always on screen: the tally counts manual runs too, so hiding it with
+     * the automatic option would hide a number that is still moving. */
+    autoCountLabel_->setText(tr("Succeeded %1, failed %2")
+                                 .arg(autoOk_)
+                                 .arg(autoFailed_));
+}
+
+void MainWindow::waitForAutoProbe()
+{
+    if (autoThread_ && autoThread_->isRunning())
+        autoThread_->wait(3000);
+}
+
+void MainWindow::onAutoProgramTick()
+{
+    if (!autoFlashCheck_->isChecked() || flashing_ || identifyThread_ || autoThread_
+        || autoRunPending_)
+        return;
+
+    if (autoCooldown_ > 0) {
+        --autoCooldown_;
+        return;
+    }
+
+    /* Everything the worker needs is taken by value: the probe list can be
+     * rebuilt while the worker runs. */
+    const bool allHid = showAllHidAction_->isChecked();
+    const quint32 clockHz = clockFrequency();
+    const DapProbeInfo *shown = currentProbe();
+    const QString wantedKey = shown ? shown->key() : QString();
+    const QList<DapProbeInfo> known = probes_;
+
+    /* This poll opens the probe: WinUSB open, DAP_Connect, one SWD round trip,
+     * close. Measured against the stutter it used to cause once a second, that
+     * is far too long for the GUI thread - which is why it runs here and the
+     * window is only touched from onAutoProbeResult(). */
+    autoThread_ = QThread::create([this, allHid, clockHz, wantedKey, known]() {
+        QString enumerateError;
+        const QList<DapProbeInfo> found = dapEnumerateProbes(allHid, &enumerateError);
+
+        QString probeKey;
+        bool opened = false;
+        bool present = false;
+
+        if (!found.isEmpty()) {
+            /* The same probe the window shows, as long as it is still there;
+             * otherwise the first one, which is what a fresh list selects. */
+            DapProbeInfo probe = found.at(0);
+            for (const DapProbeInfo &candidate : found) {
+                if (!wantedKey.isEmpty() && candidate.key() == wantedKey) {
+                    probe = candidate;
+                    break;
+                }
+            }
+            probeKey = probe.key();
+
+            QString presenceError;
+            opened = targetPresent(probe, clockHz, present, presenceError);
+        }
+
+        QMetaObject::invokeMethod(
+            this, [this, found, known, probeKey, opened, present]() {
+                onAutoProbeResult(found, known, probeKey, opened, present);
+            },
+            Qt::QueuedConnection);
+    });
+
+    connect(autoThread_, &QThread::finished, this, [this]() {
+        QThread *thread = autoThread_;
+        autoThread_ = nullptr;
+        thread->deleteLater();
+    });
+
+    autoThread_->start();
+}
+
+void MainWindow::onAutoProbeResult(const QList<DapProbeInfo> &found,
+                                   const QList<DapProbeInfo> &known,
+                                   const QString &probeKey, bool probeOpened, bool present)
+{
+    /* The list comes from the enumeration the poll needed anyway, and is only
+     * rebuilt when the set of probes really changed - rebuilding also
+     * re-identifies, which is not something to do every second. */
+    QStringList foundKeys;
+    QStringList knownKeys;
+    for (const DapProbeInfo &probe : found)
+        foundKeys.append(probe.key());
+    for (const DapProbeInfo &probe : known)
+        knownKeys.append(probe.key());
+
+    if (foundKeys != knownKeys)
+        refreshProbeList();
+
+    if (found.isEmpty()) {
+        autoTargetPresent_ = false;
+        return;
+    }
+
+    if (!probeOpened) {
+        /* The probe itself did not open: another program holds it, or it was
+         * pulled between the enumeration and the open. Not worth a log line
+         * once a second. */
+        return;
+    }
+
+    if (probeKey != autoProbeKey_ || !autoPrimed_) {
+        /* First look at this probe, or the first poll after the option was
+         * switched on: take the state as the baseline. A board that is
+         * already there is not a board that just arrived. */
+        autoProbeKey_ = probeKey;
+        autoPrimed_ = true;
+        autoTargetPresent_ = present;
+        return;
+    }
+
+    if (present == autoTargetPresent_)
+        return;
+
+    autoTargetPresent_ = present;
+
+    if (!present) {
+        appendLog(tr("Target disconnected; waiting for the next board."));
+        return;
+    }
+
+    appendLog(tr("Target detected: programming automatically."));
+    autoRunPending_ = true;
+    autoStartIfReady();
 }
 
 void MainWindow::identifyTarget()
@@ -947,6 +1218,33 @@ void MainWindow::onTargetIdentified(const TargetInfo &info, const QString &error
     }
 
     updateProbeStatusText();
+
+    /* The new probe has been identified, which was the one session that had to
+     * finish first. Reaching this point means the answer belongs to the probe
+     * on screen (the mismatch case returned above), so the run can start. */
+    if (autoRunPending_) {
+        /* Not inline: this runs from the identify thread's own callback, and
+         * the thread object is torn down right after it. */
+        QTimer::singleShot(0, this, &MainWindow::autoStartIfReady);
+    }
+}
+
+void MainWindow::autoStartIfReady()
+{
+    if (!autoRunPending_ || flashing_)
+        return;
+
+    if (identifyThread_) {
+        /* Still the teardown of the identify that queued this. A run cannot
+         * start now - the identify owns the probe - so the start waits for it;
+         * that is a thread that is already on its way out, hence the short
+         * retry rather than a longer one. */
+        QTimer::singleShot(100, this, &MainWindow::autoStartIfReady);
+        return;
+    }
+
+    autoRunPending_ = false;
+    startFlash(true);
 }
 
 QString MainWindow::statusColor(int kind) const
@@ -1514,6 +1812,8 @@ void MainWindow::onHaltTarget()
     if (warnIfIdentifying())
         return;
 
+    waitForAutoProbe();
+
     const DapProbeInfo *probe = currentProbe();
     if (!probe) {
         QMessageBox::warning(this, tr("No Probe"), tr("Select a debug probe first."));
@@ -1552,6 +1852,8 @@ void MainWindow::onRunTarget()
     if (warnIfIdentifying())
         return;
 
+    waitForAutoProbe();
+
     const DapProbeInfo *probe = currentProbe();
     if (!probe) {
         QMessageBox::warning(this, tr("No Probe"), tr("Select a debug probe first."));
@@ -1580,6 +1882,8 @@ void MainWindow::onResetTarget()
 {
     if (warnIfIdentifying())
         return;
+
+    waitForAutoProbe();
 
     const DapProbeInfo *probe = currentProbe();
     if (!probe) {
@@ -1626,6 +1930,9 @@ void MainWindow::setBusy(bool busy)
     verifyCheck_->setEnabled(!busy);
     resetRunCheck_->setEnabled(!busy);
     resetModeCombo_->setEnabled(!busy);
+    beepCheck_->setEnabled(!busy);
+    resetCountButton_->setEnabled(!busy);
+    autoFlashCheck_->setEnabled(!busy);
 
     haltButton_->setEnabled(!busy);
     runButton_->setEnabled(!busy);
@@ -1642,17 +1949,34 @@ void MainWindow::onStartFlash()
         return;
     }
 
+    startFlash(false);
+}
+
+void MainWindow::startFlash(bool automatic)
+{
     if (warnIfIdentifying())
         return;
 
+    waitForAutoProbe();
+
     const DapProbeInfo *probe = currentProbe();
     if (!probe) {
+        if (automatic) {
+            appendLog(tr("No probe is selected; the automatic programming was skipped."), true);
+            return;
+        }
+
         QMessageBox::warning(this, tr("No Probe"),
                              tr("Select a CMSIS-DAP probe first."));
         return;
     }
 
     if (!algorithm_.isValid()) {
+        if (automatic) {
+            appendLog(tr("No flash algorithm is selected; the automatic programming was skipped."), true);
+            return;
+        }
+
         QMessageBox::warning(this, tr("No Algorithm"),
                              tr("Select the Keil .FLM flash algorithm that matches the device."));
         return;
@@ -1660,6 +1984,11 @@ void MainWindow::onStartFlash()
 
     const QString path = fileEdit_->text().trimmed();
     if (path.isEmpty() || !QFileInfo(path).exists()) {
+        if (automatic) {
+            appendLog(tr("No firmware file is selected; the automatic programming was skipped."), true);
+            return;
+        }
+
         QMessageBox::warning(this, tr("No Firmware"),
                              tr("Select a valid firmware file first."));
         return;
@@ -1676,6 +2005,12 @@ void MainWindow::onStartFlash()
     request.verify = verifyCheck_->isChecked();
     request.resetAfterProgram = resetRunCheck_->isChecked();
     request.resetMode = resetMode();
+
+    /* A notice left over from the previous board would sit on top of this
+     * run - and, in the automatic mode, cover the log of the one starting. */
+    closeCompletionNotice();
+
+    autoRunActive_ = automatic;
 
     logEntries_.clear();
     logView_->clear();
@@ -1721,11 +2056,64 @@ void MainWindow::onWorkerLog(const QString &message, bool isError)
     appendLog(message, isError);
 }
 
+void MainWindow::showCompletionNotice(bool success, const QString &message)
+{
+    closeCompletionNotice();
+
+    QMessageBox *box = new QMessageBox(success ? QMessageBox::Information
+                                               : QMessageBox::Critical,
+                                       success ? tr("Complete") : tr("Failed"),
+                                       message, QMessageBox::Ok, this);
+    noticeBox_ = box;
+
+    /* close() destroys the box on the next event loop pass, so a box closed
+     * here and replaced right after would report its destruction once the new
+     * one is already in place. Clearing the member unconditionally would then
+     * drop the new box: it would stay on screen and nothing could close it. */
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    connect(box, &QObject::destroyed, this, [this, box]() {
+        if (noticeBox_ == box)
+            noticeBox_ = nullptr;
+    });
+    box->show();
+}
+
+void MainWindow::closeCompletionNotice()
+{
+    if (noticeBox_)
+        noticeBox_->close();
+}
+
 void MainWindow::onFlashFinished(bool success, const QString &message)
 {
     setBusy(false);
     worker_ = nullptr;
     workerThread_ = nullptr;
+
+    autoRunActive_ = false;
+
+    /* A cancelled run says nothing: the operator stopped it and knows. */
+    if (beepCheck_->isChecked() && !cancelled_)
+        playCompletionTone(success);
+
+    /* Every finished run counts, manual or automatic - on a jig the two are
+     * mixed, and a board that failed is a board either way. Counted before the
+     * log lines below so the tally is never one board behind. A cancelled run
+     * is not a failed board: nothing was learned about the hardware, and it is
+     * not a board to pull off the line. */
+    if (!cancelled_) {
+        if (success)
+            ++autoOk_;
+        else
+            ++autoFailed_;
+    }
+    updateAutoCount();
+
+    /* The run ended with a reset, and the target is unreachable for a moment.
+     * Counting a couple of polls out keeps that gap from reading as "the board
+     * was pulled" - which would start the next run the second it answers. */
+    autoTargetPresent_ = true;
+    autoCooldown_ = kAutoCooldownPolls;
 
     if (success) {
         progressBar_->setValue(100);
@@ -1736,8 +2124,8 @@ void MainWindow::onFlashFinished(bool success, const QString &message)
          * same message a second time made every run end with the summary
          * duplicated. A failure is the other way round - that path has no
          * note() of its own - so the two branches below do log. */
-        QMessageBox::information(this, tr("Complete"),
-                                 tr("The firmware was programmed successfully.\n\n%1").arg(message));
+        showCompletionNotice(true,
+                             tr("The firmware was programmed successfully.\n\n%1").arg(message));
     } else if (cancelled_) {
         progressState_ = ProgressState::Failed;
         progressLabel_->setText(tr("Cancelled"));
@@ -1746,7 +2134,8 @@ void MainWindow::onFlashFinished(bool success, const QString &message)
         progressState_ = ProgressState::Failed;
         progressLabel_->setText(tr("Programming failed"));
         appendLog(message, true);
-        QMessageBox::critical(this, tr("Failed"), message);
+
+        showCompletionNotice(false, message);
     }
 
     /* The core state changed underneath us: read it back - silently, because

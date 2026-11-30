@@ -345,8 +345,24 @@ bool CortexM::resetSoftware(bool haltAfterReset, QString &error)
      * The debug logic has to stay enabled across the reset: with C_DEBUGEN
      * clear the core would not stop on VC_CORERESET, and either way a target
      * that runs off into a lockup is not something this can recover. */
-    if (!writeDhcsr(kDbgKey | kCDebugEn | kCHalt, error))
+
+    /* Every failure below names its step: "the reset failed" on its own says
+     * nothing about whether the core, the probe or the SWD link is at fault. */
+    const auto failed = [&error](const QString &name) {
+        error = name + QStringLiteral(": ") + error;
         return false;
+    };
+
+    const QString stepHalt = QCoreApplication::translate("CortexM", "Halting the core");
+    const QString stepReadDemcr = QCoreApplication::translate("CortexM", "Reading DEMCR");
+    const QString stepWriteDemcr = QCoreApplication::translate("CortexM", "Writing DEMCR");
+    const QString stepReset = QCoreApplication::translate("CortexM", "Requesting the reset");
+    const QString stepPoll = QCoreApplication::translate("CortexM", "Polling DHCSR");
+    const QString stepCatch = QCoreApplication::translate("CortexM", "Clearing VC_CORERESET");
+    const QString stepRelease = QCoreApplication::translate("CortexM", "Releasing the core");
+
+    if (!writeDhcsr(kDbgKey | kCDebugEn | kCHalt, error))
+        return failed(stepHalt);
 
     /* Clear a leftover C_MASKINTS. The write above cannot do it: C_HALT and
      * C_MASKINTS may not change in the same write, so a second one with the
@@ -354,52 +370,60 @@ bool CortexM::resetSoftware(bool haltAfterReset, QString &error)
      * with every interrupt masked - it runs, SysTick never ticks and a WFI
      * never returns - which looks just like the program not having started. */
     if (!writeDhcsr(kDbgKey | kCDebugEn | kCHalt, error))
-        return false;
+        return failed(stepHalt);
 
     quint32 demcr = 0;
     if (!link_->readMem32(kDemcr, &demcr, 1, error))
-        return false;
+        return failed(stepReadDemcr);
 
     const quint32 newDemcr = haltAfterReset ? (demcr | kVecCoreReset)
                                             : (demcr & ~kVecCoreReset);
     if (newDemcr != demcr) {
         if (!link_->writeMem32(kDemcr, &newDemcr, 1, error))
-            return false;
+            return failed(stepWriteDemcr);
     }
 
     const quint32 aircr = kAircrKey | kSysResetReq;
     if (!link_->writeMem32(kAircr, &aircr, 1, error))
-        return false;
+        return failed(stepReset);
 
     /* Wait for the reset to happen: S_RESET_ST rises and then falls again.
-     * Some cores do not report it at all, so a failure here is tolerated as
-     * long as the core ends up in the expected state. */
+     * Some cores do not report it at all, so a missing S_RESET_ST is tolerated
+     * as long as the core answers at all.
+     *
+     * For a few milliseconds after the request the AHB-AP answers nothing: the
+     * core is in reset and the DP has not come back yet, so the first DHCSR
+     * read lands in that window and fails with a protocol error. Returning on
+     * it turned a reset that had worked into "the reset failed" (STM32F411:
+     * one run in six). A failed read is therefore only "not settled yet"; the
+     * step is named when the whole window goes by without a single answer. */
     QElapsedTimer timer;
     timer.start();
     bool sawReset = false;
-    bool settled = false;
+    bool anyAnswer = false;
+    QString pollError;
 
     while (timer.elapsed() < 1500) {
         quint32 dhcsr = 0;
-        if (!readDhcsr(dhcsr, error))
-            return false;
-
-        const bool resetSt = (dhcsr & kSResetSt) != 0;
-
-        if (resetSt)
-            sawReset = true;
-        else if (sawReset) {
-            settled = true;
-            break;
+        if (!readDhcsr(dhcsr, pollError)) {
+            QThread::msleep(5);
+            continue;
         }
+
+        anyAnswer = true;
+
+        if (dhcsr & kSResetSt)
+            sawReset = true;
+        else if (sawReset)
+            break;
 
         QThread::msleep(5);
     }
 
-    if (!sawReset)
-        settled = true;              /* core does not implement S_RESET_ST */
-
-    Q_UNUSED(settled);
+    if (!anyAnswer) {
+        error = pollError;
+        return failed(stepPoll);
+    }
 
     /* Put the vector catch back to its previous value */
     if (haltAfterReset) {
@@ -413,7 +437,7 @@ bool CortexM::resetSoftware(bool haltAfterReset, QString &error)
          * core starts executing the old image and its startup code wipes the
          * algorithm out of RAM. */
         if (!writeDhcsr(kDbgKey | kCDebugEn | kCHalt, error))
-            return false;
+            return failed(stepCatch);
     }
 
     if (haltAfterReset)
@@ -422,7 +446,10 @@ bool CortexM::resetSoftware(bool haltAfterReset, QString &error)
     /* Release the core last, with the reset behind it. Only C_HALT changes in
      * this write - a halted core takes that - so the target starts from the
      * vector table rather than from wherever it was left. */
-    return writeDhcsr(kDbgKey | kCDebugEn, error);
+    if (!writeDhcsr(kDbgKey | kCDebugEn, error))
+        return failed(stepRelease);
+
+    return true;
 }
 
 bool CortexM::resetHardware(bool haltAfterReset, bool *performed, QString &error)

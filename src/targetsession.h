@@ -93,6 +93,24 @@ TargetInfo targetIdentify(const DapProbeInfo &probe, quint32 clockHz, const Sess
  */
 TargetInfo targetIdentifyQuiet(const DapProbeInfo &probe, quint32 clockHz, QString &error);
 
+/**
+ * Does a debug port answer behind @p probe?
+ *
+ * Read-only and non-intrusive: one DPIDR read, plus a line reset when that
+ * stays silent. No system reset is pulsed and the core is never halted, so a
+ * target that is running its own program is left exactly as it was - which is
+ * what makes this usable as a once-a-second "is a board plugged in?" poll.
+ *
+ * A board whose own program has switched the SWD interface off answers
+ * nothing here; that is the one case this cannot see, and the caller has to
+ * fall back to programming on request.
+ *
+ * @param present  true when a DP answered; always false on failure
+ * @return false when the probe itself could not be opened - unplugged, or
+ *         held by another program. @p error then says which.
+ */
+bool targetPresent(const DapProbeInfo &probe, quint32 clockHz, bool &present, QString &error);
+
 /** Halt the core.
  *
  * @param info  optional: the identification the session read on its way in.

@@ -646,7 +646,7 @@ bool Flasher::programFlash(const FlashAlgo &algo, const Layout &layout,
 
 bool Flasher::verifyFlash(const FlashAlgo &algo, const Layout &layout,
                           const QVector<FlashRange> &ranges,
-                          const FlasherCallbacks &callbacks, QString &error)
+                          const FlasherCallbacks &callbacks, FlashStatistics &stats, QString &error)
 {
     const quint32 pageSize = algo.info().pageSize;
     const quint8 emptyValue = algo.info().emptyValue;
@@ -725,6 +725,12 @@ bool Flasher::verifyFlash(const FlashAlgo &algo, const Layout &layout,
             } else {
                 QByteArray readBack;
                 if (!link_->readBytes(pageBase, expected.size(), readBack, error)) {
+                    /* A dead read is not a flash that failed to program, so it
+                     * does not fail the run - but it must not pass for a
+                     * verification either. The summary names it, because the
+                     * log line alone scrolls away and the run still ends with
+                     * "programming finished". */
+                    stats.verifySkipped = true;
                     log(callbacks, QCoreApplication::translate("Flasher", "Reading back 0x%1 failed; the verification was skipped.")
                                        .arg(pageBase, 8, 16, QLatin1Char('0')), true);
                     return true;
@@ -915,7 +921,7 @@ bool Flasher::program(const Config &config, const QVector<FlashRange> &ranges,
         if (!initAlgorithm(algo, layout, config.clockHz, kFncVerify, callbacks, error))
             return false;
 
-        if (!verifyFlash(algo, layout, ranges, callbacks, error)) {
+        if (!verifyFlash(algo, layout, ranges, callbacks, stats, error)) {
             uninitAlgorithm(algo, layout, kFncVerify, callbacks);
             return false;
         }

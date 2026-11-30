@@ -221,6 +221,34 @@
         <translation>内核在 %1 毫秒内没有暂停。</translation>
     </message>
     <message>
+        <source>Halting the core</source>
+        <translation>暂停内核</translation>
+    </message>
+    <message>
+        <source>Reading DEMCR</source>
+        <translation>读取 DEMCR</translation>
+    </message>
+    <message>
+        <source>Writing DEMCR</source>
+        <translation>写入 DEMCR</translation>
+    </message>
+    <message>
+        <source>Requesting the reset</source>
+        <translation>请求复位</translation>
+    </message>
+    <message>
+        <source>Polling DHCSR</source>
+        <translation>轮询 DHCSR</translation>
+    </message>
+    <message>
+        <source>Clearing VC_CORERESET</source>
+        <translation>清除 VC_CORERESET</translation>
+    </message>
+    <message>
+        <source>Releasing the core</source>
+        <translation>释放内核</translation>
+    </message>
+    <message>
         <source>The probe has no nRESET line; use the software reset instead.</source>
         <translation>该探针没有 nRESET 线，请改用软件复位。</translation>
     </message>
@@ -458,7 +486,7 @@
     </message>
     <message>
         <source>Product firmware: %1</source>
-        <translation>产品固件版本：%1</translation>
+        <translation>产品固件：%1</translation>
     </message>
     <message>
         <source>Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)</source>
@@ -473,8 +501,12 @@
         <translation>烧录完成，耗时 %1 秒：%2 页、%3 字节，擦除 %4 个扇区。</translation>
     </message>
     <message>
-        <source>The algorithm used %1 bytes of RAM at %2.</source>
-        <translation>该算法占用了 %2 处的 %1 字节 RAM。</translation>
+        <source>The algorithm and its buffers use %1 bytes of RAM at %2.</source>
+        <translation>算法及其缓冲区占用了 %2 处的 %1 字节 RAM。</translation>
+    </message>
+    <message>
+        <source>The verification was skipped: the flash could not be read back through the debug port.</source>
+        <translation>校验已跳过：无法通过调试口回读 Flash。</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -726,6 +758,30 @@
         <translation>探针：</translation>
     </message>
     <message>
+        <source>Clear</source>
+        <translation>清零</translation>
+    </message>
+    <message>
+        <source>Set the success and failure counters back to zero.</source>
+        <translation>把成功与失败的计数清零。</translation>
+    </message>
+    <message>
+        <source>Beep when done</source>
+        <translation>完成后提示音</translation>
+    </message>
+    <message>
+        <source>Play a short tone when a programming run finishes: rising for success, falling for failure.</source>
+        <translation>烧录结束后播放提示音：成功为上行三音，失败为下行两音。</translation>
+    </message>
+    <message>
+        <source>Program on connect</source>
+        <translation>连接后自动烧录</translation>
+    </message>
+    <message>
+        <source>Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.</source>
+        <translation>探针上检测到目标板后立即烧录所选固件。拔下板卡即可为下一块板待命。</translation>
+    </message>
+    <message>
         <source>Connection:</source>
         <translation>连接状态：</translation>
     </message>
@@ -906,6 +962,14 @@
         <translation>-</translation>
     </message>
     <message>
+        <source>Target disconnected; waiting for the next board.</source>
+        <translation>目标板已断开，等待下一块板。</translation>
+    </message>
+    <message>
+        <source>Target detected: programming automatically.</source>
+        <translation>检测到目标板，开始自动烧录。</translation>
+    </message>
+    <message>
         <source>&lt;font color='%1'&gt;Connected (%2)&lt;/font&gt;</source>
         <translation>&lt;font color='%1'&gt;已连接（%2）&lt;/font&gt;</translation>
     </message>
@@ -966,8 +1030,12 @@
         <translation>最近使用</translation>
     </message>
     <message>
+        <source>Succeeded %1, failed %2</source>
+        <translation>成功 %1，失败 %2</translation>
+    </message>
+    <message>
         <source>Product firmware: %1</source>
-        <translation>产品固件版本：%1</translation>
+        <translation>产品固件：%1</translation>
     </message>
     <message>
         <source>Debug port: %1</source>
@@ -1058,8 +1126,16 @@
         <translation>目标已复位并开始运行。</translation>
     </message>
     <message>
+        <source>No probe is selected; the automatic programming was skipped.</source>
+        <translation>未选择探针，已跳过自动烧录。</translation>
+    </message>
+    <message>
         <source>Select a CMSIS-DAP probe first.</source>
         <translation>请先选择一个 CMSIS-DAP 探针。</translation>
+    </message>
+    <message>
+        <source>No flash algorithm is selected; the automatic programming was skipped.</source>
+        <translation>未选择下载算法，已跳过自动烧录。</translation>
     </message>
     <message>
         <source>No Algorithm</source>
@@ -1068,6 +1144,10 @@
     <message>
         <source>Select the Keil .FLM flash algorithm that matches the device.</source>
         <translation>请选择与目标器件匹配的 Keil .FLM 下载算法。</translation>
+    </message>
+    <message>
+        <source>No firmware file is selected; the automatic programming was skipped.</source>
+        <translation>未选择固件文件，已跳过自动烧录。</translation>
     </message>
     <message>
         <source>No Firmware</source>
@@ -1162,7 +1242,7 @@ Exit anyway?</source>
     </message>
     <message>
         <source> (not a probe)</source>
-        <translation type="unfinished" />
+        <translation>（非探针）</translation>
     </message>
     <message>
         <source>Transport: %1</source>

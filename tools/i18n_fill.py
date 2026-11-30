@@ -233,6 +233,32 @@ ZH = {
     "Select Algorithm(&A)...": "选择算法(&A)...",
     "Tools(&T)": "工具(&T)",
     "Refresh Probes(&R)": "刷新探针(&R)",
+    "Succeeded %1, failed %2":
+        "成功 %1，失败 %2",
+    "Clear":
+        "清零",
+    "Set the success and failure counters back to zero.":
+        "把成功与失败的计数清零。",
+    "Beep when done":
+        "完成后提示音",
+    "Play a short tone when a programming run finishes: rising for success, falling for failure.":
+        "烧录结束后播放提示音：成功为上行三音，失败为下行两音。",
+    "Program on connect":
+        "连接后自动烧录",
+    "Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.":
+        "探针上检测到目标板后立即烧录所选固件。拔下板卡即可为下一块板待命。",
+    "Target detected: programming automatically.":
+        "检测到目标板，开始自动烧录。",
+    "This session: %1 ok, %2 failed":
+        "本批已烧录 %1 块，失败 %2 块",
+    "Target disconnected; waiting for the next board.":
+        "目标板已断开，等待下一块板。",
+    "No probe is selected; the automatic programming was skipped.":
+        "未选择探针，已跳过自动烧录。",
+    "No flash algorithm is selected; the automatic programming was skipped.":
+        "未选择下载算法，已跳过自动烧录。",
+    "No firmware file is selected; the automatic programming was skipped.":
+        "未选择固件文件，已跳过自动烧录。",
     "Rescan Algorithms(&L)": "重新扫描算法(&L)",
     "Show All USB HID Devices(&H)": "显示所有 USB HID 设备(&H)",
     "Clear Log(&C)": "清空日志(&C)",
@@ -283,6 +309,7 @@ ZH = {
     "Select a valid firmware file first.": "请先选择一个有效的固件文件。",
 
     # ------------------------------------------------------------------- Probes
+    " (not a probe)": "（非探针）",
     "HID device": "HID 设备",
     " (in use)": "（被占用）",
     "The HID interface could not be initialised.": "HID 接口初始化失败。",
@@ -388,6 +415,13 @@ ZH = {
     "Reset: %1 (the DP did not answer, so this was a pin reset only).":
         "复位方式：%1（DP 无应答，因此只脉冲了复位线）。",
     "The core register transfer timed out.": "内核寄存器传输超时。",
+    "Halting the core": "暂停内核",
+    "Reading DEMCR": "读取 DEMCR",
+    "Writing DEMCR": "写入 DEMCR",
+    "Requesting the reset": "请求复位",
+    "Polling DHCSR": "轮询 DHCSR",
+    "Clearing VC_CORERESET": "清除 VC_CORERESET",
+    "Releasing the core": "释放内核",
     "Internal error: no register buffer.": "内部错误：缺少寄存器缓冲区。",
 
     # -------------------------------------------------------------- ElfFile
@@ -442,14 +476,17 @@ ZH = {
     "CMSIS-DAP firmware: %1": "CMSIS-DAP 固件版本：%1",
     "Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)":
         "目标：%1（CPUID 0x%2，DP IDCODE 0x%3）",
+    "Product firmware: %1": "产品固件：%1",
     "Programming finished in %1 s: %2 pages, %3 bytes, %4 sectors erased.":
         "烧录完成，耗时 %1 秒：%2 页、%3 字节，擦除 %4 个扇区。",
     "No firmware given: the whole chip is erased and the target is left halted.":
         "未提供固件：将整片擦除，并把目标保持在内核暂停状态。",
     "The whole chip was erased in %1 s; the target is left halted.":
         "整片擦除完成，耗时 %1 秒；目标保持在内核暂停状态。",
-    "The algorithm used 0x%1 of RAM at %2.":
-        "该算法占用了 %2 处的 0x%1 字节 RAM。",
+    "The algorithm and its buffers use %1 bytes of RAM at %2.":
+        "算法及其缓冲区占用了 %2 处的 %1 字节 RAM。",
+    "The verification was skipped: the flash could not be read back through the debug port.":
+        "校验已跳过：无法通过调试口回读 Flash。",
     "The SWD link failed at %1; retrying at %2.":
         "SWD 链路在 %1 下失败，改用 %2 重试。",
     "Retrying at a slower clock ...": "正在以更低的时钟重试 ...",

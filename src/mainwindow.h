@@ -33,6 +33,7 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QProgressBar;
+class QMessageBox;
 class QPushButton;
 class QTextEdit;
 class QThread;
@@ -68,6 +69,7 @@ private Q_SLOTS:
     void onFirmwarePathChanged();
     void onStartFlash();
     void onCancelFlash();
+    void onAutoProgramTick();
     void onHaltTarget();
     void onRunTarget();
     void onResetTarget();
@@ -152,6 +154,39 @@ private:
     void setBusy(bool busy);
     void appendLog(const QString &message, bool isError = false);
 
+    /* Starts the run that "program on connect" armed, once the identify of the
+     * probe that just arrived has released it. */
+    void autoStartIfReady();
+
+    /* The running tally of the current "program on connect" session. A jig
+     * counts boards, so the two numbers are kept apart instead of being
+     * folded into one: a board that failed is a board to pull off the line,
+     * and the operator has to see how many of those there were. */
+    void updateAutoCount();
+
+    /* The answer of the background poll, applied on the GUI thread. Same
+     * split as onTargetIdentified(): the probe work happens in a thread, the
+     * window is only touched here. */
+    /* A presence poll may be inside the probe; opening it a second time would
+     * fail. The poll is short, so the actions that need the probe wait for it
+     * instead of refusing. */
+    void waitForAutoProbe();
+
+    /* The box that says how the run ended. It is not modal: a jig finishes one
+     * board after another, and a box that has to be clicked away would either
+     * hold the next board or stack up. It is closed by the next run instead. */
+    void showCompletionNotice(bool success, const QString &message);
+    void closeCompletionNotice();
+
+    void onAutoProbeResult(const QList<DapProbeInfo> &found,
+                           const QList<DapProbeInfo> &known,
+                           const QString &probeKey, bool probeOpened, bool present);
+
+    /* The flash body of onStartFlash(). @p automatic suppresses the modal
+     * boxes: a run nobody is watching has to report into the log, not into a
+     * dialog that blocks the window until somebody clicks it away. */
+    void startFlash(bool automatic);
+
     struct LogEntry
     {
         QString time;
@@ -174,6 +209,12 @@ private:
     /* Device section */
     QComboBox *probeCombo_;
     QPushButton *refreshButton_;
+    QCheckBox *beepCheck_;
+    QCheckBox *autoFlashCheck_;
+    QLabel *autoCountLabel_;
+    QPushButton *resetCountButton_;
+    QMessageBox *noticeBox_;
+    QTimer *autoTimer_;
     WrappedLabel *probeStatusLabel_;
     QLabel *probeStatusTitleLabel_;
     QLabel *targetCoreLabel_;
@@ -258,8 +299,28 @@ private:
     QThread *algoScanThread_;
     QThread *identifyThread_;
     bool identifyPending_;
+    QThread *autoThread_;
     bool flashing_;
     bool cancelled_;
+
+    /* "Program on connect". The trigger is the target, not the probe: in a
+     * production jig the probe stays plugged in and the board is what is
+     * swapped. autoTargetPresent_ is the state of the previous poll, so a new
+     * board is the absent -> present edge; autoProbeKey_ restarts that
+     * baseline when the probe itself changes, and autoCooldown_ skips the
+     * polls right after a run, whose own final reset makes the target
+     * disappear for a moment. autoRunPending_ carries the start over to
+     * autoStartIfReady(), which waits for an identify that may be in flight. */
+    QString autoProbeKey_;
+    bool autoPrimed_;
+    bool autoTargetPresent_;
+    int autoCooldown_;
+    bool autoRunPending_;
+    bool autoRunActive_;
+
+    /* Cleared when the option is switched on, so one session is one batch. */
+    int autoOk_;
+    int autoFailed_;
 
     enum class ProgressState { Idle, Running, Succeeded, Failed };
     ProgressState progressState_;

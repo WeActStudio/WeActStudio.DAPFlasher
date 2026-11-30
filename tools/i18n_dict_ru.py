@@ -100,6 +100,13 @@ RU = {
     "The probe has no nRESET line; use the software reset instead.":
         "У пробника нет линии nRESET; используйте программный сброс.",
     "The core register transfer timed out.": "Тайм-аут передачи регистров ядра.",
+    "Halting the core": "Остановка ядра",
+    "Reading DEMCR": "Чтение DEMCR",
+    "Writing DEMCR": "Запись DEMCR",
+    "Requesting the reset": "Запрос сброса",
+    "Polling DHCSR": "Опрос DHCSR",
+    "Clearing VC_CORERESET": "Сброс VC_CORERESET",
+    "Releasing the core": "Запуск ядра",
     "Internal error: no register buffer.": "Внутренняя ошибка: нет буфера регистров.",
 
     # ----------------------------------------------------------------- DapTransport
@@ -202,10 +209,13 @@ RU = {
         "Цель: %1 (CPUID 0x%2, DP IDCODE 0x%3)",
     "The whole chip was erased in %1 s; the target is left halted.":
         "Весь чип стёрт за %1 с; цель остаётся остановленной.",
+    "Product firmware: %1": "Прошивка изделия: %1",
     "Programming finished in %1 s: %2 pages, %3 bytes, %4 sectors erased.":
         "Программирование завершено за %1 с: страниц %2, байт %3, стёрто секторов %4.",
-    "The algorithm used 0x%1 of RAM at %2.":
-        "Алгоритм использовал 0x%1 ОЗУ по адресу %2.",
+    "The algorithm and its buffers use %1 bytes of RAM at %2.":
+        "Алгоритм и его буферы занимают %1 байт ОЗУ по адресу %2.",
+    "The verification was skipped: the flash could not be read back through the debug port.":
+        "Проверка пропущена: не удалось прочитать флеш-память через отладочный порт.",
     "The SWD link failed at %1; retrying at %2.":
         "Связь SWD потеряна на частоте %1; повтор на %2.",
     "Retrying at a slower clock ...": "Повтор на более низкой частоте...",
@@ -337,6 +347,32 @@ RU = {
     "Select Algorithm(&A)...": "Выбрать алгоритм(&A)...",
     "Tools(&T)": "Инструменты(&T)",
     "Refresh Probes(&R)": "Обновить список пробников(&R)",
+    "Succeeded %1, failed %2":
+        "Успешно %1, с ошибкой %2",
+    "Clear":
+        "Сбросить",
+    "Set the success and failure counters back to zero.":
+        "Обнулить счётчики успешных и неудачных прошивок.",
+    "Beep when done":
+        "Звуковой сигнал по завершении",
+    "Play a short tone when a programming run finishes: rising for success, falling for failure.":
+        "Короткий звуковой сигнал по завершении программирования: восходящий при успехе, нисходящий при ошибке.",
+    "Program on connect":
+        "Программировать при подключении",
+    "Program the selected firmware as soon as a target board is detected on the probe. Unplug the board to arm the next run.":
+        "Программировать выбранную прошивку, как только на пробнике обнаруживается целевая плата. Отключите плату, чтобы подготовиться к следующей.",
+    "Target detected: programming automatically.":
+        "Обнаружена целевая плата: выполняется автоматическое программирование.",
+    "This session: %1 ok, %2 failed":
+        "За сеанс: %1 успешно, %2 с ошибкой",
+    "Target disconnected; waiting for the next board.":
+        "Целевая плата отключена; ожидание следующей.",
+    "No probe is selected; the automatic programming was skipped.":
+        "Пробник не выбран; автоматическое программирование пропущено.",
+    "No flash algorithm is selected; the automatic programming was skipped.":
+        "Алгоритм программирования не выбран; автоматическое программирование пропущено.",
+    "No firmware file is selected; the automatic programming was skipped.":
+        "Файл прошивки не выбран; автоматическое программирование пропущено.",
     "Rescan Algorithms(&L)": "Пересканировать алгоритмы(&L)",
     "Show All USB HID Devices(&H)": "Показать все устройства USB HID(&H)",
     "Clear Log(&C)": "Очистить журнал(&C)",
@@ -465,6 +501,7 @@ RU = {
     "HID init failed: %1": "Сбой инициализации HID: %1",
     "HID init failed.": "Сбой инициализации HID.",
     "HID device": "Устройство HID",
+    " (not a probe)": " (не отладочный зонд)",
     " (in use)": " (используется)",
     "Transport: %1": "Транспорт: %1",
     "Product: %1": "Изделие: %1",

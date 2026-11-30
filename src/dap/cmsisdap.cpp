@@ -1193,14 +1193,15 @@ int CmsisDap::maxBlockWords() const
 {
     const int size = packetSize();
 
-    /* On the way out a DAP_TransferBlock is 5 bytes of header plus four bytes
-     * per word, on the way back 4 bytes of header plus four bytes per word.
-     * Whichever limits first decides the block size, and both have to fit
-     * into the one packet the probe accepts - the transport sizes its read
-     * buffer from the same value, so a block that fits here is never
+    /* On the way out a DAP_TransferBlock is 8 bytes of header - command, DAP
+     * index, 16 bit transfer count, 32 bit address - plus four bytes per word.
+     * The way back is 3 bytes - command and transfer count - plus four bytes
+     * per word. Whichever limits first decides the block size, and both have
+     * to fit into the one packet the probe accepts - the transport sizes its
+     * read buffer from the same value, so a block that fits here is never
      * truncated on the way back. */
-    const int byCommand = (size - 5) / 4;
-    const int byResponse = (size - 4) / 4;
+    const int byCommand = (size - 8) / 4;
+    const int byResponse = (size - 3) / 4;
 
     return qBound(1, qMin(byCommand, byResponse), 16384);
 }
