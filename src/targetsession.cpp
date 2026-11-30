@@ -107,6 +107,13 @@ TargetInfo targetIdentify(const DapProbeInfo &probe, quint32 clockHz, const Sess
 
     info.probeName = link.transportName();
     info.probeFirmware = link.infoString(DapInfoId::FirmwareVer);
+
+    /* DAP_Info(0x09) is the vendor's own build number, and it is the only
+     * field that tells two builds of the same DAP protocol version apart: a
+     * probe with the flash-stall fix and one without both answer 2.1.1 on
+     * 0x04.  Probes older than CMSIS-DAP 1.3.0 / 2.1.0 do not answer it at
+     * all, which arrives here as an empty string. */
+    info.probeProductFirmware = link.infoString(DapInfoId::ProductFwVer);
     info.probeVendorId = probe.vid;
     info.probeProductId = probe.pid;
 

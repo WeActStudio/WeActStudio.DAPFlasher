@@ -185,6 +185,48 @@ bool ElfFile::load(const QString &path, QString &error)
         }
     }
 
+    /* ---------- the device descriptor is not loadable ---------- */
+    /* A Keil .FLM keeps the FlashDevice table in its own section, "DevDscr".
+     * Everything in it (device name, page size, sector list) is read by the
+     * debugger from the file; the target never executes it. Copying it to RAM
+     * costs its full size - 4256 bytes on CIU32L030x8 - and that is what makes
+     * a 6 KB part run out of room for the page buffer and the stack. */
+    {
+        const quint16 shStrNdx = readU16(data_, kOffShStrNdx);
+        const quint32 shStrHdr = shOff + static_cast<quint32>(shStrNdx) * shEntSize;
+
+        if (shStrHdr + 40 <= static_cast<quint32>(data_.size())) {
+            const quint32 nameTabOff = readU32(data_, static_cast<int>(shStrHdr) + 16);
+            const quint32 nameTabSize = readU32(data_, static_cast<int>(shStrHdr) + 20);
+
+            if (nameTabOff + nameTabSize <= static_cast<quint32>(data_.size())) {
+                const char *names = data_.constData() + nameTabOff;
+
+                for (quint16 i = 0; i < shNum; ++i) {
+                    const quint32 offset = shOff + static_cast<quint32>(i) * shEntSize;
+                    if (offset + 40 > static_cast<quint32>(data_.size()))
+                        break;
+
+                    const quint32 nameOffset = readU32(data_, static_cast<int>(offset));
+                    if (nameOffset == 0 || nameOffset >= nameTabSize)
+                        continue;
+                    if (qstrcmp(names + nameOffset, "DevDscr") != 0)
+                        continue;
+
+                    const quint32 addr = readU32(data_, static_cast<int>(offset) + 12);
+                    const quint32 size = readU32(data_, static_cast<int>(offset) + 20);
+
+                    for (ElfSegment &segment : segments_) {
+                        if (segment.address >= addr
+                            && segment.address + segment.memSize <= addr + size) {
+                            segment.loadToRam = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     valid_ = true;
     return true;
 }

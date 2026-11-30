@@ -178,6 +178,9 @@ bool Flasher::downloadAlgorithm(const FlashAlgo &algo, const Layout &layout, QSt
     static const bool trace = qEnvironmentVariableIsSet("DAPFLASHER_TRACE");
 
     for (const ElfSegment &segment : segments) {
+        if (!segment.loadToRam)
+            continue;
+
         const quint32 target = layout.loadBase + segment.address;
 
         if (segment.memSize > segment.fileSize) {
@@ -210,6 +213,8 @@ bool Flasher::downloadAlgorithm(const FlashAlgo &algo, const Layout &layout, QSt
     /* Read the image back: a RAM area that does not exist answers with
      * garbage, which would otherwise show up later as a core lockup. */
     for (const ElfSegment &segment : segments) {
+        if (!segment.loadToRam)
+            continue;
         if (segment.data.isEmpty())
             continue;
 
@@ -281,6 +286,14 @@ bool Flasher::callAlgorithm(const FlashAlgo &algo, const Layout &layout, const Q
     const quint32 entry = layout.loadBase + algo.functionOffset(function);
 
     if (!core_->writeRegister(CoreReg::Sp, layout.stackTop, error))
+        return false;
+
+    /* The algorithm is built read/write position independent: it reaches its
+     * sector table and counters through r9 (sb), and the start-up code that
+     * would set r9 is not part of a .FLM - every programmer has to write it.
+     * Left at zero, FlashFind() walks the sector table from address 0, finds
+     * nothing, and Init() reports code 1 without anything else being wrong. */
+    if (!core_->writeRegister(CoreReg::R9, layout.loadBase + algo.rwAddress(), error))
         return false;
 
     if (!core_->callFunction(entry, layout.trapAddress, arg0, arg1, arg2, error))

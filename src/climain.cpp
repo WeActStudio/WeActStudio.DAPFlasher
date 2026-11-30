@@ -119,7 +119,13 @@ int main(int argc, char *argv[])
     QCoreApplication app(argc, argv);
 
     QCoreApplication::setApplicationName(QStringLiteral("WeAct Studio DAP Flasher CLI"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.0.1"));
+    /* The version lives in the .pro file; keep one source instead of a literal
+     * that silently drifts from it. */
+#ifdef APP_VERSION
+    QCoreApplication::setApplicationVersion(QStringLiteral(APP_VERSION));
+#else
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.0.0"));
+#endif
     QCoreApplication::setOrganizationName(QStringLiteral("WeActStudio"));
 
     QStringList arguments;

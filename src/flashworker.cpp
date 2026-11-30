@@ -169,6 +169,10 @@ ProgramResult runSession(const FlashRequest &request,
     if (!firmwareVersion.isEmpty())
         note(QCoreApplication::translate("FlashWorker", "CMSIS-DAP firmware: %1").arg(firmwareVersion));
 
+    const QString productVersion = link.infoString(DapInfoId::ProductFwVer);
+    if (!productVersion.isEmpty())
+        note(QCoreApplication::translate("FlashWorker", "Product firmware: %1").arg(productVersion));
+
     /* ---------- 4. the core ---------- */
     quint32 dpIdCode = 0;
     QString plainError;
@@ -190,6 +194,7 @@ ProgramResult runSession(const FlashRequest &request,
     result.target.coreName = core.coreName();
     result.target.probeName = link.transportName();
     result.target.probeFirmware = firmwareVersion;
+    result.target.probeProductFirmware = productVersion;
 
     note(QCoreApplication::translate("FlashWorker", "Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)")
              .arg(core.coreName())
@@ -272,7 +277,7 @@ ProgramResult runSession(const FlashRequest &request,
                                .arg(result.statistics.sectorsErased);
 
     note(result.message);
-    note(QCoreApplication::translate("FlashWorker", "The algorithm used 0x%1 of RAM at %2.")
+    note(QCoreApplication::translate("FlashWorker", "The algorithm used %1 bytes of RAM at %2.")
              .arg(result.statistics.ramBytesUsed)
              .arg(hex32(result.statistics.ramBase)));
 

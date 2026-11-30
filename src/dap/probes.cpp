@@ -89,6 +89,42 @@ bool ensureHidReady(QString *errorMessage)
     return true;
 }
 
+/** A CMSIS-DAP probe answers DAP_Info(Vendor) with the command echoed back and
+ *  an ASCII string behind it, within a millisecond or two.  Peripherals that
+ *  merely reserve the vendor usage page do not: their output report is almost
+ *  never 64 bytes, so the write is rejected before anything reaches them, and
+ *  the ones that do accept it stay silent.
+ *
+ *  The echo check matters.  Without it a device that answers DAP_Info with a
+ *  short unrelated report still looks like a probe. */
+bool answersDapInfo(hid_device *handle)
+{
+    unsigned char cmd[ 65 ]  = { 0 };
+    unsigned char resp[ 65 ] = { 0 };
+
+    cmd[ 1 ] = DapCmd::Info;
+    cmd[ 2 ] = DapInfoId::Vendor;
+
+    if (hid_write(handle, cmd, sizeof(cmd)) != (int)sizeof(cmd))
+        return false;
+
+    const int got = hid_read_timeout(handle, resp, sizeof(resp), 30);
+    if (got < 2 || resp[ 0 ] != DapCmd::Info)
+        return false;
+
+    const int len = resp[ 1 ];
+    if (len > 32 || got < 2 + len)
+        return false;
+
+    for (int i = 0; i < len; ++i) {
+        const unsigned char c = resp[ 2 + i ];
+        if (c < 0x20 || c > 0x7E)
+            return false;
+    }
+
+    return true;
+}
+
 void enumerateHid(QList<DapProbeInfo> &out, bool includeAllHid)
 {
     struct hid_device_info *list = hid_enumerate(0x0000, 0x0000);
@@ -108,21 +144,31 @@ void enumerateHid(QList<DapProbeInfo> &out, bool includeAllHid)
         info.usagePage = dev->usage_page;
         info.usage = dev->usage;
 
-        const bool vendorPage = (info.usagePage == kDapUsagePage);
+        /* Page and usage together, not the page alone: 0xFF00 is open to every
+         * vendor, and peripherals use it for their own control channel. */
+        const bool vendorPage = (info.usagePage == kDapUsagePage)
+                                && (info.usage == kDapUsage);
         const bool known = (knownName(info.vid, info.pid) != nullptr);
         info.dapCandidate = vendorPage || known;
 
         if (!info.dapCandidate && !includeAllHid)
             continue;
 
-        /* Only the candidates are probed for availability: opening every HID
-         * device of the system on each refresh would be needlessly noisy. */
+        /* Only the candidates are opened: opening every HID device of the
+         * system on each refresh would be needlessly noisy.  A device that
+         * only shares the usage page still has to prove it speaks CMSIS-DAP
+         * before it earns a row in the list. */
         if (info.dapCandidate) {
             hid_device *handle = hid_open_path(dev->path);
-            if (handle)
-                hid_close(handle);
-            else
+            if (!handle) {
                 info.busy = true;
+            } else {
+                if (!known && !answersDapInfo(handle)) {
+                    hid_close(handle);
+                    continue;               /* vendor page, but not a probe */
+                }
+                hid_close(handle);
+            }
         }
 
         out.append(info);
@@ -305,6 +351,11 @@ QString DapProbeInfo::displayName() const
 
     if (busy)
         return name + id + transport + QCoreApplication::translate("Probes", " (in use)");
+
+    /* Only reachable with "Show All USB HID Devices" on.  Without the note a
+     * keyboard reads exactly like a probe that happens to be unresponsive. */
+    if (!dapCandidate)
+        return name + id + transport + QCoreApplication::translate("Probes", " (not a probe)");
 
     return name + id + transport;
 }

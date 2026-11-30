@@ -457,6 +457,10 @@
         <translation>CMSIS-DAP-Firmware: %1</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>Produkt-Firmware: %1</translation>
+    </message>
+    <message>
         <source>Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)</source>
         <translation>Ziel: %1 (CPUID 0x%2, DP IDCODE 0x%3)</translation>
     </message>
@@ -469,8 +473,8 @@
         <translation>Programmierung in %1 s beendet: %2 Seiten, %3 Byte, %4 Sektoren gelöscht.</translation>
     </message>
     <message>
-        <source>The algorithm used 0x%1 of RAM at %2.</source>
-        <translation>Der Algorithmus hat 0x%1 RAM bei %2 belegt.</translation>
+        <source>The algorithm used %1 bytes of RAM at %2.</source>
+        <translation>Der Algorithmus belegte %1 Bytes RAM bei %2.</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -918,6 +922,10 @@
         <translation>unbekannt</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>Produkt-Firmware: %1</translation>
+    </message>
+    <message>
         <source>CPUID %1, DP IDCODE %2, core %3</source>
         <translation>CPUID %1, DP IDCODE %2, Kern %3</translation>
     </message>
@@ -1151,6 +1159,10 @@ Trotzdem beenden?</translation>
     <message>
         <source> (in use)</source>
         <translation> (in Benutzung)</translation>
+    </message>
+    <message>
+        <source> (not a probe)</source>
+        <translation type="unfinished" />
     </message>
     <message>
         <source>Transport: %1</source>

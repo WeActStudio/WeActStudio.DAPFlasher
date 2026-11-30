@@ -22,6 +22,10 @@ struct ElfSegment
     quint32 fileSize = 0;   /* bytes present in the file */
     quint32 memSize = 0;    /* bytes to reserve, fileSize < memSize = zero fill */
     QByteArray data;        /* fileSize bytes */
+    /* False for the FlashDevice descriptor ("DevDscr"): it is metadata the
+     * debugger reads out of the file, not code the target ever runs, so it is
+     * not copied into RAM. */
+    bool loadToRam = true;
 };
 
 /** One entry of the symbol table */

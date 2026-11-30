@@ -457,6 +457,10 @@
         <translation>Прошивка CMSIS-DAP: %1</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>Прошивка изделия: %1</translation>
+    </message>
+    <message>
         <source>Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)</source>
         <translation>Цель: %1 (CPUID 0x%2, DP IDCODE 0x%3)</translation>
     </message>
@@ -469,8 +473,8 @@
         <translation>Программирование завершено за %1 с: страниц %2, байт %3, стёрто секторов %4.</translation>
     </message>
     <message>
-        <source>The algorithm used 0x%1 of RAM at %2.</source>
-        <translation>Алгоритм использовал 0x%1 ОЗУ по адресу %2.</translation>
+        <source>The algorithm used %1 bytes of RAM at %2.</source>
+        <translation>Алгоритм занял %1 байт ОЗУ по адресу %2.</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -918,6 +922,10 @@
         <translation>неизвестно</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>Прошивка изделия: %1</translation>
+    </message>
+    <message>
         <source>CPUID %1, DP IDCODE %2, core %3</source>
         <translation>CPUID %1, DP IDCODE %2, ядро %3</translation>
     </message>
@@ -1151,6 +1159,10 @@ Exit anyway?</source>
     <message>
         <source> (in use)</source>
         <translation> (используется)</translation>
+    </message>
+    <message>
+        <source> (not a probe)</source>
+        <translation type="unfinished" />
     </message>
     <message>
         <source>Transport: %1</source>

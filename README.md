@@ -10,7 +10,11 @@ conversion, no separate pack download.
 
 ## Features
 
-- Enumerates probes automatically, both CMSIS-DAP v1 (USB HID) and v2 (USB bulk / WinUSB)
+- Enumerates probes automatically, both CMSIS-DAP v1 (USB HID) and v2 (USB bulk / WinUSB).
+  On the HID side a device must answer `DAP_Info` as well as use the vendor usage page, so
+  keyboards and speakers that happen to share that page are not listed
+- Probe details show both the CMSIS-DAP protocol version and the product firmware version, so
+  builds on the same protocol version can be told apart
 - Intel HEX and raw BIN firmware; size, address range, block count and checksum are
   shown as soon as a file is picked, or dropped onto the window
 - Scans the local Keil installation and Packs for `.FLM` algorithms and shows the flash

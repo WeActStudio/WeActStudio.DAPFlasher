@@ -35,6 +35,7 @@ struct TargetInfo
     QString error;
     QString probeName;      /* transport description */
     QString probeFirmware;  /* CMSIS-DAP firmware version string */
+    QString probeProductFirmware;   /* vendor specific product firmware version */
     quint16 probeVendorId = 0;      /* CMSIS-DAP DAP ID (vendor) */
     quint16 probeProductId = 0;
     quint32 cpuid = 0;

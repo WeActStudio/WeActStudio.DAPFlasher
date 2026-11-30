@@ -304,11 +304,32 @@ bool FlashAlgo::parseFlashDevice(QString &error)
     return true;
 }
 
+quint32 FlashAlgo::rwAddress() const
+{
+    /* The read/write segment is the loadable one that does not start at
+     * offset 0 - PrgCode begins the image, PrgData (the static data r9 points
+     * at) follows it. A code-only algorithm has none, and then r9 is not
+     * used either. */
+    quint32 best = 0;
+
+    for (const ElfSegment &segment : elf_.segments()) {
+        if (!segment.loadToRam || segment.address == 0)
+            continue;
+        if (best == 0 || segment.address < best)
+            best = segment.address;
+    }
+
+    return best;
+}
+
 quint32 FlashAlgo::imageSize() const
 {
     quint32 highest = 0;
 
     for (const ElfSegment &segment : elf_.segments()) {
+        if (!segment.loadToRam)
+            continue;
+
         const quint32 end = segment.address + qMax(segment.fileSize, segment.memSize);
         if (end > highest)
             highest = end;

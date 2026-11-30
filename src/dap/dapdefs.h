@@ -211,4 +211,10 @@ struct DapUsbId
 /** The vendor defined usage page every CMSIS-DAP v1 probe should use */
 static const quint16 kDapUsagePage = 0xFF00;
 
+/** Top level collection usage of that page.  The page alone is not enough:
+ *  peripherals reserve 0xFF00 for their own control channel (a gaming keyboard
+ *  reports 0xFF00/0x0001, a speaker 0xFF00/0x55AA), so both fields are needed
+ *  before a device is worth talking to. */
+static const quint16 kDapUsage = 0x0001;
+
 #endif /* DAPDEFS_H */

@@ -984,7 +984,11 @@ void MainWindow::updateProbeStatusText()
         probeStatusLabel_->setToolTip(
             tr("CMSIS-DAP firmware: %1").arg(target_.probeFirmware.isEmpty()
                                                  ? tr("unknown")
-                                                 : target_.probeFirmware));
+                                                 : target_.probeFirmware)
+            + (target_.probeProductFirmware.isEmpty()
+                   ? QString()
+                   : QStringLiteral("\n")
+                         + tr("Product firmware: %1").arg(target_.probeProductFirmware)));
 
         /* The core name is the same for every part of a family, so the chip
          * name leads when the device id was readable, with the core behind it

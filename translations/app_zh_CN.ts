@@ -457,6 +457,10 @@
         <translation>CMSIS-DAP 固件版本：%1</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>产品固件版本：%1</translation>
+    </message>
+    <message>
         <source>Target: %1 (CPUID 0x%2, DP IDCODE 0x%3)</source>
         <translation>目标：%1（CPUID 0x%2，DP IDCODE 0x%3）</translation>
     </message>
@@ -469,8 +473,8 @@
         <translation>烧录完成，耗时 %1 秒：%2 页、%3 字节，擦除 %4 个扇区。</translation>
     </message>
     <message>
-        <source>The algorithm used 0x%1 of RAM at %2.</source>
-        <translation>该算法占用了 %2 处的 0x%1 字节 RAM。</translation>
+        <source>The algorithm used %1 bytes of RAM at %2.</source>
+        <translation>该算法占用了 %2 处的 %1 字节 RAM。</translation>
     </message>
     <message>
         <source>The reset fell back to software: the probe's nRESET is not connected to the target. Select Software as the reset mode to skip this.</source>
@@ -962,6 +966,10 @@
         <translation>最近使用</translation>
     </message>
     <message>
+        <source>Product firmware: %1</source>
+        <translation>产品固件版本：%1</translation>
+    </message>
+    <message>
         <source>Debug port: %1</source>
         <translation>调试口：%1</translation>
     </message>
@@ -1151,6 +1159,10 @@ Exit anyway?</source>
     <message>
         <source> (in use)</source>
         <translation>（被占用）</translation>
+    </message>
+    <message>
+        <source> (not a probe)</source>
+        <translation type="unfinished" />
     </message>
     <message>
         <source>Transport: %1</source>

@@ -62,6 +62,12 @@ public:
     /** Highest address the image occupies, including zero filled areas */
     quint32 imageSize() const;
 
+    /** Load address of the read/write segment, relative to the image start.
+     *  This is what the static base register (r9) has to point at: the
+     *  algorithm is built read/write position independent and reaches its
+     *  sector table through r9, which the debugger has to set. */
+    quint32 rwAddress() const;
+
     /** Offset of the FlashDevice structure inside the image */
     quint32 flashDeviceOffset() const { return flashDeviceAddress_; }
 
